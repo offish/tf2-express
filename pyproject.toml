@@ -1,0 +1,49 @@
+[project]
+name = "tf2-express"
+description = "Automated TF2 Trading Bot with GUI and Dynamic Pricing"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [
+    { name = "offish" },
+]
+keywords = ["tf2", "tf2-trade-bot", "steam"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+dynamic = ["version"]
+
+dependencies = [
+    "tf2-sku>=2.1.0",
+    "tf2-data>=1.1.1",
+    "tf2-utils>=2.4.1",
+    "bptf>=0.3.0",
+    "steampie>=1.0.1",
+    "steamio>=1.1.3",
+    "python-socketio",
+    "websockets",
+    "pymongo",
+    "flask",
+    "aiohttp",
+    "discord.py",
+    "fastapi[standard]",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+]
+
+[project.urls]
+Homepage = "https://github.com/offish/tf2-express"
+Repository = "https://github.com/offish/tf2-express"
+Issues = "https://github.com/offish/tf2-express/issues"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

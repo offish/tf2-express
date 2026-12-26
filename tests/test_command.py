@@ -26,24 +26,34 @@ def test_parse_sku_command() -> None:
     assert parse_command("SELL_5021_6") == get_command("sell", "5021;6")
     assert parse_command("buy_30917_5_u3147") == get_command("buy", "30917;5;u3147")
     assert parse_command("buy_5x_30917_5_u3147") == get_command(
-        "buy", "30917;5;u3147", 5
+        "buy",
+        "30917;5;u3147",
+        5,
     )
     assert parse_command("sell_1943x_1071_11_kt-3") == get_command(
-        "sell", "1071;11;kt-3", 1943
+        "sell",
+        "1071;11;kt-3",
+        1943,
     )
 
 
 def test_parse_item_name_command() -> None:
     assert parse_command("buy_mann_co_supply_crate_key") == get_command(
-        "buy", "mann_co_supply_crate_key"
+        "buy",
+        "mann_co_supply_crate_key",
     )
     assert parse_command("buy_5x_mann_co_supply_crate_key") == get_command(
-        "buy", "mann_co_supply_crate_key", 5
+        "buy",
+        "mann_co_supply_crate_key",
+        5,
     )
     assert parse_command("sell_mann_co_supply_crate_key") == get_command(
-        "sell", "mann_co_supply_crate_key"
+        "sell",
+        "mann_co_supply_crate_key",
     )
     assert parse_command("sell_3x_mann_co_supply_crate_key") == get_command(
-        "sell", "mann_co_supply_crate_key", 3
+        "sell",
+        "mann_co_supply_crate_key",
+        3,
     )
     assert parse_command("sell_3x_ellis_cap") == get_command("sell", "ellis_cap", 3)

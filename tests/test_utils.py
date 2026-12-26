@@ -15,16 +15,14 @@ def test_has_buy_and_sell_price() -> None:
     assert has_buy_and_sell_price({"buy": {"keys": 0, "metal": 0}, "sell": {}}) is False
     assert (
         has_buy_and_sell_price(
-            {"buy": {"keys": 0, "metal": 0}, "sell": {"keys": 0, "metal": 0}}
+            {"buy": {"keys": 0, "metal": 0}, "sell": {"keys": 0, "metal": 0}},
         )
         is True
     )
 
 
 def test_normalize_item_name() -> None:
-    assert (
-        normalize_item_name("Mann Co. Supply Crate Key") == "mann_co_supply_crate_key"
-    )
+    assert normalize_item_name("Mann Co. Supply Crate Key") == "mann_co_supply_crate_key"
     assert normalize_item_name("King's Sword") == "kings_sword"
     assert normalize_item_name("Mega Ultra Blaster!") == "mega_ultra_blaster"
     assert (
@@ -53,7 +51,7 @@ def test_is_two_sided_offer() -> None:
     assert is_two_sided_offer(1, 0) is False
 
 
-def test_sku_to_item_data():
+def test_sku_to_item_data() -> None:
     assert sku_to_item_data("30469;1") == {
         "color": "4D7455",
         "image": "http://media.steampowered.com/apps/440/icons/horace.1fa7eb3b1b04da8888d5ee3979916d96d851a53e.png",

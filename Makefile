@@ -1,4 +1,12 @@
+.PHONY: lint
+
 tests: test
+
+format:
+	ruff format .
+
+lint:
+	ruff check . --fix
 
 build:
 	docker build -t tf2-express-image .

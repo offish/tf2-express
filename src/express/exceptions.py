@@ -1,0 +1,37 @@
+# Copyright (c) 2026 offish
+
+
+class ExpressException(Exception):
+    pass
+
+
+class ListingDoesNotExist(ExpressException):
+    pass
+
+
+class SKUNotFound(ExpressException):
+    pass
+
+
+class MissingBackpackTFToken(ExpressException):
+    pass
+
+
+class MissingAPIKey(ExpressException):
+    pass
+
+
+class NoKeyPrice(ExpressException):
+    pass
+
+
+class WrongPriceFormat(ExpressException):
+    pass
+
+
+class NoModuleFound(ExpressException):
+    pass
+
+
+class OptionsError(ExpressException):
+    pass

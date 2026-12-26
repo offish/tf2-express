@@ -34,7 +34,7 @@ Automated TF2 trading bot with automatic pricing and GUI support, built with Pyt
 
 All options are available [here](express/options.py).
 
-**Key dependencies:**
+**Key Dependencies:**
 * [steam.py](https://github.com/gobot1234/steam.py)
 * [tf2-utils](https://github.com/offish/tf2-utils)
 * [backpack-tf](https://github.com/offish/backpack-tf)
@@ -45,7 +45,7 @@ All options are available [here](express/options.py).
 ![GUI Showcase](https://github.com/user-attachments/assets/06f61b55-06a2-4bd7-a575-9225d68d2396)
 
 ## Installation
-You need to have Python 3.11 or above installed.
+You need to have Python 3.12+ installed.
 If you want to run the bot using Docker see [Using Docker](#using-docker).
 
 ```bash
@@ -58,7 +58,35 @@ pip install -r requirements.txt
 > If you want to use MongoDB as a database provider you need to host a MongoDB server for the bot to work. Download the free community version [here](https://www.mongodb.com/try/download/community). You may also want to install [MongoDB Compass](https://www.mongodb.com/products/tools/compass) to access/modify collections manually. If you are going to use JSON files as a database provider instead, skip this step.
 
 ## Setup
-For all of the following files, make a copy of the `x.example.json` files and rename them to not include "example" (e.g. `config.json` instead of `config.example.json`).
+
+> [!NOTE]
+> For all of the following files, make a copy of the `x.example.json` files and rename them to not include "example" (e.g. `config.json` instead of `config.example.json`).
+
+### Folder Structure
+```text
+tf2-express/
+├── express/
+│   ├── databases/
+│   ├── ext/                    (for extensions such as tf2-arbitrage)
+│   ├── managers/
+│   ├── pricers/
+│   └── ...
+├── ...
+├── tests/
+│   └── ...
+├── README.md
+├── main.py
+├── panel.py
+├── config.example.json
+├── config.json
+├── messages.example.json
+├── messages.json
+├── options.example.json
+├── options.json
+├── 76561114452354762.maFile    (if using maFile)
+├── manifest.json               (if maFile is encrypted)
+└── ...
+```
 
 ### `config.json`
 ```json
@@ -68,19 +96,30 @@ For all of the following files, make a copy of the `x.example.json` files and re
 ```
 
 > [!IMPORTANT]
-> If you only provide your account's password you need to have an **unencrypted** `.maFile` in the same folder as the config is. If you don't want to use the maFile for whatever reason, you need to provide your config as shown below.
+> If you only provide your account's password you need to have an **unencrypted** `.maFile` in the same folder as the config is.
+
 
 ```json
 {
     "password": "password",
+    "passkey": "1234"
+}
+```
+
+> [!IMPORTANT]
+> If your `.maFile` is **encrypted** you need to also have the `manifest.json` in the same folder as the config is. The `passkey` is the password used for decryption of the maFile. If you don't want to use your maFile for whatever reason, you need to provide your config as shown below.
+
+```json
+{
     "username": "username",
+    "password": "password",
     "shared_secret": "shared_secret=",
     "identity_secret": "identity_secret="
 }
 ```
 
 ### `options.json`
-Your config should be structured like the example shown below. Options which are not present will be set to use their default. All the defaults are specified [here](express/options.py).
+Your options should be structured like the example shown below. Options which are not present will be set to use their default. All the defaults are specified [here](express/options.py).
 
 ```json
 {
@@ -203,11 +242,6 @@ Level is set to DEBUG, so here you will be able to see every request etc. and mo
 > [!WARNING]
 > Do NOT share your logs or config files with anyone before removing sensitive information. This might leak your `API_KEY` and more.
 
-## Hosting
-If you want to run the bot 24/7, even when your computer is off, you can use [DigitalOcean](https://www.digitalocean.com/?refcode=602c0165acd8&utm_campaign=Referral_Invite&utm_medium=Referral_Program) or another VPS cloud provider. DigitalOcean offers $200 in free credit for trying their products.
-
-[![DigitalOcean Logo](https://web-platforms.sfo2.cdn.digitaloceanspaces.com/WWW/Badge%203.svg)](https://www.digitalocean.com/?refcode=602c0165acd8&utm_campaign=Referral_Invite&utm_medium=Referral_Program&utm_source=badge)
-
 ## Updating
 ```bash
 # tf2-express/
@@ -250,7 +284,7 @@ The bot supports adding items via the GUI by using either item names or SKUs. Ex
 > Adding by name is sometimes bugged. For items like `Strange Wrench` it would get the SKU `7;6`, this is wrong and applies to other default weapons aswell. The correct SKU would be `197;11`. This issue stems from how defindexes are handled in `tf2-data` and `tf2-utils`. If an added item has the wrong SKU - delete the item and add it again using the SKU and not the item name. To check if a SKU is correct you can go to the GUI, click on the item and open it on [Marketplace.TF](https://marketplace.tf). If the item has 0 previous sales, it is most likely wrong.
 
 ### Arbitrage
-"Arbitraging is the process of taking advantage of a price difference between two or more markets". Prior to v3.0.0 this bot used to support arbitraging of items via  [`tf2-arbitrage`](https://github.com/offish/tf2-arbitrage). This support has now been removed. The bot still supports arbitraging of items, but the code and logic for this remains private for the time being.
+"Arbitraging is the process of taking advantage of a price difference between two or more markets". Prior to v3.0.0, this bot supported item arbitrage via [tf2-arbitrage](https://github.com/offish/tf2-arbitrage). This support has since been removed. The bot still supports arbitrage, but the code remain private for the time being, as I gain nothing from open-sourcing it.
 
 ### 3rd Party Inventory Providers
 Steam can rate-limit inventory fetch requests if they are called too often. This can be avoided using a third party provider like SteamApis, Steam.Supply, Express-Load or your own. This is especially useful if you are running multiple bots.

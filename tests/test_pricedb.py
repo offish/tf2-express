@@ -2,7 +2,7 @@ from express.pricers.pricedb import BasePriceDB
 from express.utils import has_correct_price_format
 
 
-async def test_get_items_bulk():
+async def test_get_items_bulk() -> None:
     price_db = BasePriceDB()
 
     skus = ["5021;6", "725;6;uncraftable", "233;6"]
@@ -15,7 +15,7 @@ async def test_get_items_bulk():
         assert has_correct_price_format(price)
 
 
-async def test_get_prices_by_schema():
+async def test_get_prices_by_schema() -> None:
     price_db = BasePriceDB()
 
     skus = ["5021;6", "725;6;uncraftable", "233;6"]

@@ -1,6 +1,5 @@
 from express.managers.listing_manager import ListingManager
-
-from .mock.express import Express
+from tests.mock.express import Express
 
 
 async def test_listing_manager(client: Express) -> None:

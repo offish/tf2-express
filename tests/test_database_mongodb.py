@@ -43,7 +43,9 @@ def test_add_key_for_first_time() -> None:
 
 def test_update_price() -> None:
     database.update_price(
-        "5021;6", {"keys": 0, "metal": 60.11}, {"keys": 0, "metal": 60.22}
+        "5021;6",
+        {"keys": 0, "metal": 60.11},
+        {"keys": 0, "metal": 60.22},
     )
 
     assert database.has_price("5021;6") is True
@@ -52,7 +54,9 @@ def test_update_price() -> None:
 
     with pytest.raises(SKUNotFound):
         database.update_price(
-            "not;in;db", {"keys": 0, "metal": 60.11}, {"keys": 0, "metal": 60.22}
+            "not;in;db",
+            {"keys": 0, "metal": 60.11},
+            {"keys": 0, "metal": 60.22},
         )
 
 
