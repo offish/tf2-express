@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 import pytest
 
 from express.databases.database_providers import get_database_provider

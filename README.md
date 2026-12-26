@@ -20,7 +20,7 @@ Automated TF2 trading bot with automatic pricing and GUI support, built with Pyt
 * Supports 3rd party pricing providers
 * Creates, modifies and deletes listings on [Backpack.TF](https://backpack.tf)
 * Accepts incoming friend requests
-* Supports buy/sell message commands (`sell_5021_6` or `sell_mann_co_supply_crate_key`)
+* Supports buy/sell message commands (`sell_mann_co_supply_crate_key` or `sell_5021_6`)
 * AI specialized chat message for unrecognized commands
 * Sends counter offer when user is trying to take items for free
 * Sends counter offer when values are incorrect
@@ -35,11 +35,12 @@ Automated TF2 trading bot with automatic pricing and GUI support, built with Pyt
 All options are available [here](express/options.py).
 
 **Key Dependencies:**
-* [steam.py](https://github.com/gobot1234/steam.py)
-* [tf2-utils](https://github.com/offish/tf2-utils)
-* [backpack-tf](https://github.com/offish/backpack-tf)
-* [tf2-sku](https://github.com/offish/tf2-sku)
-* [tf2-data](https://github.com/offish/tf2-data)
+* [steam.py](https://github.com/gobot1234/steam.py) by [James Hilton-Balfe](https://github.com/gobot1234)
+* [steampie](https://github.com/offish/steampie) by [offish](https://github.com/offish)
+* [backpack-tf](https://github.com/offish/backpack-tf) by [offish](https://github.com/offish)
+* [tf2-utils](https://github.com/offish/tf2-utils) by [offish](https://github.com/offish)
+* [tf2-sku](https://github.com/offish/tf2-sku) by [offish](https://github.com/offish)
+* [tf2-data](https://github.com/offish/tf2-data) by [offish](https://github.com/offish)
 
 ## Showcase
 ![GUI Showcase](https://github.com/user-attachments/assets/06f61b55-06a2-4bd7-a575-9225d68d2396)
@@ -51,7 +52,9 @@ If you want to run the bot using Docker see [Using Docker](#using-docker).
 ```bash
 git clone git@github.com:offish/tf2-express.git
 cd tf2-express
-pip install -r requirements.txt
+python3 -m venv venv
+source venv/bin/activate
+pip install -e ".[dev]"
 ```
 
 > [!NOTE]
@@ -65,7 +68,7 @@ pip install -r requirements.txt
 ### Folder Structure
 ```text
 tf2-express/
-├── express/
+├── src/express/
 │   ├── databases/
 │   ├── ext/                    (for extensions such as tf2-arbitrage)
 │   ├── managers/
@@ -166,11 +169,11 @@ Your options should be structured like the example shown below. Options which ar
 |--------|---------|-------------|
 |`price_provider`| `"pricedb"` | Pricing provider to use. If you want to use your own custom pricer, read [this](). |
 |`database_provider`| `"mongodb"` | `MongoDB` or `JSON`, JSON will use local JSON files instead of a database. MongoDB is the default when using Docker. |
-|`owners`| \[] | List of SteamID64s of owners. Bot will accept offers from owners regardless of other conditions. |
-|`blacklist`| \[] | List of SteamID64s of blacklisted users. Bot will decline offers from users who are blacklisted, and will not send offers to these users either. |
+|`owners`| `None` | List of SteamID64s of owners. Bot will accept offers from owners regardless of other conditions. |
+|`blacklist`| `None` | List of SteamID64s of blacklisted users. Bot will decline offers from users who are blacklisted, and will not send offers to these users either. |
 |`check_updates`| `True` | Wheter to check for new versions of tf2-express on  on startup or not. |
-|`groups`| \[] | List of group IDs for the bot to join. |
-|`client_options`| \{} | Optional kwargs dictionary for [steam.py](https://github.com/gobot1234/steam.py) client options to override. |
+|`groups`| `None` | List of group IDs for the bot to join. |
+|`client_options`| `None` | Optional kwargs dictionary for [steam.py](https://github.com/gobot1234/steam.py) client options to override. |
 
 
 #### BackpackTF Options

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from express.managers.listing_manager import ListingManager
 from tests.mock.express import Express
 

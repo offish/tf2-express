@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from flask import Flask, redirect, request
 
 from express.gui import Panel

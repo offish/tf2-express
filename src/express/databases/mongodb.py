@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 import logging
 import time
 from os import getenv

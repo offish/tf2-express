@@ -2,7 +2,6 @@
 
 import asyncio
 import atexit
-import logging
 import time
 from typing import TYPE_CHECKING
 
@@ -10,6 +9,7 @@ import steam
 from tf2_utils import to_scrap
 
 from express.databases.database_providers import get_database_provider
+from express.logger import get_logger
 from express.managers.api_manager import APIManager
 from express.managers.arbitrage_manager import ArbitrageManager
 from express.managers.chat_manager import ChatManager
@@ -18,12 +18,13 @@ from express.managers.discord_manager import DiscordManager
 from express.managers.inventory_manager import InventoryManager
 from express.managers.listing_manager import ListingManager
 from express.managers.pricing_manager import PricingManager
-from express.managers.site_manager import SiteManager
 from express.managers.trade_manager import TradeManager
 from express.options import Options
 
 if TYPE_CHECKING:
     from express.managers.base_manager import BaseManager
+
+logger = get_logger()
 
 
 class Express(steam.Client):
@@ -46,7 +47,6 @@ class Express(steam.Client):
         self.discord_manager = None
         self.trade_manager = None
         self.chat_manager = None
-        self.site_manager = None
         self.api_manager = None
 
         super().__init__(
@@ -109,7 +109,9 @@ class Express(steam.Client):
         if name == "trademanager" and not self.options.offers.cancel_sent:
             return False
 
-        return not (name == "arbitragemanager" and not self.options.arbitrage.look_for_deals)
+        return not (
+            name == "arbitragemanager" and not self.options.arbitrage.look_for_deals
+        )
 
     def append_additional_managers(self) -> None:
         if self.options.backpack_tf.enable:
@@ -128,10 +130,6 @@ class Express(steam.Client):
             self.copy_trade_manager = CopyTradeManager(self)
             self.managers.append(self.copy_trade_manager)
 
-        if self.options.express_tf.enable:
-            self.site_manager = SiteManager(self)
-            self.managers.append(self.site_manager)
-
     async def bot_is_ready(self) -> None:
         while not self.is_bot_ready:
             await asyncio.sleep(1)
@@ -143,7 +141,7 @@ class Express(steam.Client):
             await asyncio.sleep(1)
 
     async def on_ready(self) -> None:
-        logging.info(f"Logged into Steam as {self.username}")
+        logger.info(f"Logged into Steam as {self.username}")
 
         await self.join_groups()
         await self.setup()
@@ -163,7 +161,7 @@ class Express(steam.Client):
 
         await self.bot_is_ready_and_prices_updated()
         msg = message.content.lower()
-        logging.info(f"{message.author.name} sent: {msg}")
+        logger.info(f"{message.author.name} sent: {msg}")
 
         await self.chat_manager.process_message(message, msg)
 
@@ -172,7 +170,7 @@ class Express(steam.Client):
             return
 
         if not self.options.friends.accept_friends:
-            logging.info(f"Ignoring friend invite from {invite.author.name}")
+            logger.info(f"Ignoring friend invite from {invite.author.name}")
             return
 
         # accept the friend invite
@@ -224,10 +222,7 @@ class Express(steam.Client):
         password: str,
         identity_secret: str,
         shared_secret: str,
-        **kwargs,
     ) -> None:
-        del kwargs
-
         self.run(
             username=username,
             password=password,

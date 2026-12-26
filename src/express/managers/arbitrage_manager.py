@@ -1,17 +1,19 @@
 # Copyright (c) 2026 offish
 
 import asyncio
-import logging
 
 from steam import TradeOffer
 
-from ..exceptions import NoArbitrageModuleFound
-from .base_manager import BaseManager
+from express.exceptions import NoArbitrageModuleFound
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
 
 try:
-    from ..ext.arbitrage import Arbitrage
+    from express.ext.arbitrage import Arbitrage
 except ImportError:
     Arbitrage = None
+
+logger = get_logger()
 
 
 class ArbitrageManager(BaseManager):
@@ -51,9 +53,9 @@ class ArbitrageManager(BaseManager):
 
     async def run(self) -> None:
         while True:
-            logging.info("Looking for arbitrages...")
+            logger.info("Looking for arbitrages...")
             await self.arbitrage.find_arbitrages()
-            logging.info("Done looking for arbitrages")
+            logger.info("Done looking for arbitrages")
 
             await asyncio.sleep(60)
 

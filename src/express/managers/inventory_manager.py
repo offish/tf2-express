@@ -1,14 +1,16 @@
 # Copyright (c) 2026 offish
 
 import asyncio
-import logging
 
 from aiohttp import ClientSession
 from tf2_utils import InvalidInventory, Item, get_keys_and_scrap, map_inventory
 from tf2_utils.providers.providers import PROVIDERS
 from tf2_utils.providers.steamcommunity import SteamCommunity
 
-from .base_manager import BaseManager
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+
+logger = get_logger()
 
 
 class InventoryManager(BaseManager):
@@ -62,17 +64,17 @@ class InventoryManager(BaseManager):
                 inventory = await self.fetch(steam_id)
                 return map_inventory(inventory, add_skus=True, skip_untradable=True)
             except InvalidInventory:
-                logging.debug(f"Failed to fetch inventory for {steam_id}. Retrying...")
+                logger.debug(f"Failed to fetch inventory for {steam_id}. Retrying...")
                 await asyncio.sleep(2**i)
 
-        logging.warning(f"Failed to fetch inventory for {steam_id}")
+        logger.warning(f"Failed to fetch inventory for {steam_id}")
         return None
 
     async def fetch_our_inventory(self) -> list[dict]:
         inventory = await self.fetch_inventory(self.steam_id)
         assert inventory is not None, "Inventory could not be loaded"
         self.our_inventory = inventory
-        logging.info("Fetched our inventory")
+        logger.info("Fetched our inventory")
         return self.our_inventory
 
     def get_our_inventory(self) -> list[dict]:
@@ -85,7 +87,7 @@ class InventoryManager(BaseManager):
         stock = {"-100;6": 0}
 
         if self.our_inventory is None:
-            logging.warning("Inventory was not fetched")
+            logger.warning("Inventory was not fetched")
             return stock
 
         for item in self.our_inventory:
@@ -100,7 +102,7 @@ class InventoryManager(BaseManager):
             else:
                 stock[sku] += 1
 
-        logging.debug(f"Stock: {stock}")
+        logger.debug(f"Stock: {stock}")
 
         return stock
 

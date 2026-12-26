@@ -1,11 +1,12 @@
 # Copyright (c) 2026 offish
 
-import logging
-
 import discord
 from steam import TradeOffer
 
-from .base_manager import BaseManager
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+
+logger = get_logger()
 
 
 class DiscordManager(BaseManager, discord.Client):
@@ -30,7 +31,7 @@ class DiscordManager(BaseManager, discord.Client):
         return user_id in self.owner_ids
 
     async def on_ready(self) -> None:
-        logging.info(f"Logged on as {self.user}!")
+        logger.info(f"Logged on as {self.user}!")
 
     async def on_message(self, message: discord.Message) -> None:
         if message.author == self.user:
@@ -39,7 +40,7 @@ class DiscordManager(BaseManager, discord.Client):
         if not self.is_owner(message.author.id):
             return
 
-        logging.info(f"Message from {message.author}: {message.content}")
+        logger.info(f"Message from {message.author}: {message.content}")
         await message.channel.send("Invalid command")
 
     async def send_offer_state_changed(

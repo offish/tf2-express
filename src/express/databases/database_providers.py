@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from .database_provider import DatabaseProvider
 from .json_store import JSON
 from .mongodb import MongoDB

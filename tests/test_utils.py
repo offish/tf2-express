@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from express import __version__
 from express.utils import (
     get_version,
@@ -22,7 +24,9 @@ def test_has_buy_and_sell_price() -> None:
 
 
 def test_normalize_item_name() -> None:
-    assert normalize_item_name("Mann Co. Supply Crate Key") == "mann_co_supply_crate_key"
+    assert (
+        normalize_item_name("Mann Co. Supply Crate Key") == "mann_co_supply_crate_key"
+    )
     assert normalize_item_name("King's Sword") == "kings_sword"
     assert normalize_item_name("Mega Ultra Blaster!") == "mega_ultra_blaster"
     assert (

@@ -1,4 +1,4 @@
-line-length = 120
+line-length = 88
 extend-exclude = [
     ".git",
     "logs",
@@ -11,74 +11,76 @@ extend-exclude = [
 
 [lint]
 select = [
-    "AIR",     # Airflow
-    "NPY",     # NumPy-specific rules
-    "PL",      # Pylint
-    "I",       # isort
-    "N",       # pep8-naming
-    "E",       # pycodestyle errors
-    "ERA",     # eradicate
-    "FLY",     # flynt
-    "FURB",    # refurb
-    "F",       # Pyflakes
-    "A",       # flake8-builtins
-    "ANN",     # flake8-annotations
-    "ARG",     # flake8-unused-arguments
-    "ASYNC",   # flake8-async
-    "B",       # flake8-bugbear
-    "BLE",     # flake8-blind-except
-    "C4",      # flake8-comprehensions
-    "CPY",     # flake8-copyright
-    "DJ",      # flake8-django
-    "DTZ",     # flake8-datetimez
-    "EM",      # flake8-errmsg
-    "EXE",     # flake8-executable
-    "FA",      # flake8-future-annotations
-    "FBT",     # flake8-boolean-trap
-    "FIX",     # flake8-fixme
-    "G",       # flake8-logging-format
-    "ICN",     # flake8-import-conventions
-    "INP",     # flake8-no-pep420
-    "INT",     # flake8-gettext
-    "ISC",     # flake8-implicit-str-concat
-    "LOG",     # flake8-logging
-    "PIE",     # flake8-pie
-    "PT",      # flake8-pytest-style
-    "PTH",     # flake8-use-pathlib
-    "PYI",     # flake8-pyi
-    "Q",       # flake8-quotes
-    "RET",     # flake8-return
-    "RSE",     # flake8-raise
-    "S",       # flake8-bandit
-    "SIM",     # flake8-simplify
-    "SLF",     # flake8-self
-    "SLOT",    # flake8-slots
-    "T10",     # flake8-debugger
-    "T20",     # flake8-print
-    "TC",      # flake8-type-checking
-    "TD",      # flake8-todos
-    "TID",     # flake8-tidy-imports
-    "YTT",     # flake8-2020
-    "TRY",     # tryceratops
-    "PD",      # pandas-vet
-    "PERF",    # Perflint
-    "PGH",     # pygrep-hooks
-    "UP",      # pyupgrade
-    "W",       # pycodestyle warnings
-    "C90",     # McCabe complexity
-    "RUF",     # Ruff-specific rules
+    "AIR",      # Airflow
+    "NPY",      # NumPy-specific rules
+    "PL",       # Pylint
+    "I",        # isort
+    "N",        # pep8-naming
+    "E",        # pycodestyle errors
+    "ERA",      # eradicate
+    "FLY",      # flynt
+    "FURB",     # refurb
+    "F",        # Pyflakes
+    "A",        # flake8-builtins
+    "ANN",      # flake8-annotations
+    "ARG",      # flake8-unused-arguments
+    "ASYNC",    # flake8-async
+    "B",        # flake8-bugbear
+    "BLE",      # flake8-blind-except
+    "C4",       # flake8-comprehensions
+    "CPY",      # flake8-copyright
+    "DJ",       # flake8-django
+    "DTZ",      # flake8-datetimez
+    "EM",       # flake8-errmsg
+    "EXE",      # flake8-executable
+    "FA",       # flake8-future-annotations
+    "FIX",      # flake8-fixme
+    "G",        # flake8-logging-format
+    "ICN",      # flake8-import-conventions
+    "INP",      # flake8-no-pep420
+    "INT",      # flake8-gettext
+    "ISC",      # flake8-implicit-str-concat
+    "LOG",      # flake8-logging
+    "PIE",      # flake8-pie
+    "PT",       # flake8-pytest-style
+    "PTH",      # flake8-use-pathlib
+    "PYI",      # flake8-pyi
+    "Q",        # flake8-quotes
+    "RET",      # flake8-return
+    "RSE",      # flake8-raise
+    "S",        # flake8-bandit
+    "SIM",      # flake8-simplify
+    "SLF",      # flake8-self
+    "SLOT",     # flake8-slots
+    "T10",      # flake8-debugger
+    "T20",      # flake8-print
+    "TC",       # flake8-type-checking
+    "TD",       # flake8-todos
+    "TID",      # flake8-tidy-imports
+    "YTT",      # flake8-2020
+    "TRY",      # tryceratops
+    "PD",       # pandas-vet
+    "PERF",     # Perflint
+    "PGH",      # pygrep-hooks
+    "UP",       # pyupgrade
+    "W",        # pycodestyle warnings
+    "C90",      # McCabe complexity
+    "RUF",      # Ruff-specific rules
 ]
 
 ignore = [
-    "S101", # allow assert (for tests)
-    "PLR2004", # allow magic values in comparisons
+    "E501",     # allow too long lines
+    "S101",     # allow assert (for tests)
+    "PLR2004",  # allow magic values in comparisons
+    "TRY003",   # allow raise exception with message
+    "ANN401",   # allow Any type
 ]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 
 [lint.mccabe]
-max-complexity = 15
+max-complexity = 10
 
 [format]
 quote-style = "double"

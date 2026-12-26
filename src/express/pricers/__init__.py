@@ -1,11 +1,12 @@
 # Copyright (c) 2026 offish
+# Copyright (c) 2026 offish
 
 from collections.abc import Callable
 
 from aiohttp import ClientSession
 
-from .price_provider import PriceProvider
-from .pricedb import PriceDB
+from express.pricers.price_provider import PriceProvider
+from express.pricers.pricedb import PriceDB
 
 PROVIDERS: list[PriceProvider] = [PriceDB]
 

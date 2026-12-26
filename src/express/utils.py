@@ -4,6 +4,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from backpack_tf import __version__ as backpack_tf_version
 from offish import get_version
@@ -15,6 +16,9 @@ from tf2_utils import sku_to_color
 from tf2_utils.instances import schema
 
 from express import __version__ as tf2_express_version
+from express.logger import get_logger
+
+logger = get_logger()
 
 
 def has_correct_price_format(data: dict) -> bool:
@@ -32,19 +36,19 @@ def has_correct_price_format(data: dict) -> bool:
         return False
 
     for price in [buy, sell]:
-        if len(price) < 1 or len(price) > 2:
-            return False
-
-        if "keys" not in price and "metal" not in price:
+        if (
+            len(price) < 1
+            or len(price) > 2
+            or ("keys" not in price and "metal" not in price)
+        ):
             return False
 
         keys = price.get("keys") or 0
         metal = price.get("metal") or 0.0
 
-        if not (isinstance(keys, int) and keys >= 0):
-            return False
-
-        if not (isinstance(metal, (int, float)) and metal >= 0):
+        if not (isinstance(keys, int) and keys >= 0) or not (
+            isinstance(metal, (int, float)) and metal >= 0
+        ):
             return False
 
     return True
@@ -83,17 +87,19 @@ def sku_to_item_data(sku: str) -> dict:
     return {"sku": sku, "name": name, "image": image, "color": color}
 
 
-def read_json_file(filename: str | Path) -> dict:
+def read_json_file(path: str | Path) -> Any:
+    if not isinstance(path, Path):
+        path = Path(path)
 
-    with open(filename) as f:
-        return json.loads(f.read())
+    content = path.read_text(encoding="utf-8")
+    return json.loads(content)
 
 
 def get_and_read_json_file(filename: str, must_exist: bool = True) -> dict:
     path = Path(__file__).parent.parent / filename
 
     if not path.exists() and not must_exist:
-        logging.info(f"File {filename} does not exist, using default...")
+        logger.info("File %s does not exist, using default...", filename)
         return {}
 
     if not path.exists() and must_exist:
@@ -108,7 +114,7 @@ def get_mafile() -> Path | None:
 
     for file in path.iterdir():
         if file.suffix == ".maFile":
-            logging.debug(f"Found maFile: {file.name}")
+            logger.debug("Found maFile: %s", file.name)
             return file
     return None
 
@@ -125,13 +131,13 @@ def get_config() -> dict:
     mafile = get_mafile()
 
     if mafile:
-        logging.info("Using maFile for authentication")
+        logger.info("Using maFile for authentication")
         content = json.loads(mafile.read_text())
         username = content["account_name"]
         identity_secret = content["identity_secret"]
         shared_secret = content["shared_secret"]
     else:
-        logging.info("Using config for authentication")
+        logger.info("Using config for authentication")
 
     assert username, "username is missing"
     assert identity_secret, "identity_secret is missing"
@@ -167,7 +173,7 @@ def get_newest_versions() -> dict[str, str]:
 
 
 def check_new_version() -> None:
-    logging.info("Checking for updates...")
+    logger.info("Checking for updates...")
 
     current_versions = get_versions()
     newest_versions = get_newest_versions()
@@ -184,11 +190,11 @@ def check_new_version() -> None:
             is_outdated = True
             name = key.replace("_version", "").replace("_", "-")
 
-            logging.warning(f"{name} has a new version. You should probably upgrade.")
-            logging.warning(f"v{new_version} is available (v{current_version})")
+            logger.warning(f"{name} has a new version. You should probably upgrade.")
+            logger.warning(f"v{new_version} is available (v{current_version})")
 
     if not is_outdated:
-        logging.info("All packages are up to date!")
+        logger.info("All packages are up to date!")
 
 
 def create_and_get_log_file() -> Path:

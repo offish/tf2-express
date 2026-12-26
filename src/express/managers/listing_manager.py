@@ -1,7 +1,6 @@
 # Copyright (c) 2026 offish
 
 import asyncio
-import logging
 from dataclasses import asdict
 
 from aiohttp import ClientSession
@@ -15,16 +14,19 @@ from tf2_utils import (
     to_scrap,
 )
 
-from ..exceptions import ListingDoesNotExist
-from ..listing import (
+from express.exceptions import ListingDoesNotExist
+from express.listing import (
     ListingConstruct,
     get_listing_key,
     get_matching_listing,
     has_enough_stock,
     surpasses_max_stock,
 )
-from ..utils import has_buy_and_sell_price, has_correct_price_format
-from .base_manager import BaseManager
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+from express.utils import has_buy_and_sell_price, has_correct_price_format
+
+logger = get_logger()
 
 
 class ListingManager(BaseManager):
@@ -49,15 +51,15 @@ class ListingManager(BaseManager):
 
     async def set_user_agent(self) -> bool:
         user_agent = await self.backpack_tf.register_user_agent()
-        logging.debug(f"User agent: {user_agent}")
+        logger.debug(f"User agent: {user_agent}")
         return user_agent.get("status") == "active"
 
     def set_inventory_changed(self) -> None:
-        logging.debug("Inventory changed")
+        logger.debug("Inventory changed")
         self._has_updated_listings = False
 
     async def set_price_changed(self, sku: str) -> None:
-        logging.debug(f"Updating listing for {sku}...")
+        logger.debug(f"Updating listing for {sku}...")
 
         for intent in ["buy", "sell"]:
             if self.is_listed(sku, intent):
@@ -67,16 +69,18 @@ class ListingManager(BaseManager):
 
     def set_listing(self, listing: Listing, construct: ListingConstruct) -> None:
         listing_key = get_listing_key(construct.intent, construct.sku)
-        listing_data = asdict(listing) | construct.listing | construct.listings_variables
+        listing_data = (
+            asdict(listing) | construct.listing | construct.listings_variables
+        )
 
         if construct.asset_id > 0:
             listing_data["asset_id"] = construct.asset_id
 
-        logging.debug(f"Setting listing {listing_key=} {listing_data=}")
+        logger.debug(f"Setting listing {listing_key=} {listing_data=}")
         self._listings[listing_key] = listing_data
 
         intent = construct.intent.capitalize()
-        logging.info(f"{intent} listing was created for {construct.sku}")
+        logger.info(f"{intent} listing was created for {construct.sku}")
 
     async def is_backpack_tf_banned(self, steam_id: str | int) -> bool:
         if not self.options.backpack_tf.check_bans:
@@ -113,7 +117,7 @@ class ListingManager(BaseManager):
             "max_stock_string": max_stock_string,
         }
 
-        logging.debug(f"Listing variables: {variables}")
+        logger.debug(f"Listing variables: {variables}")
         return variables
 
     def get_listing_details(self, sku: str, intent: str, currencies: dict) -> str:
@@ -133,10 +137,13 @@ class ListingManager(BaseManager):
         if isinstance(asset_id, int):
             asset_id = str(asset_id)
 
-        return any(item["assetid"] == asset_id for item in self.inventory_manager.get_our_inventory())
+        return any(
+            item["assetid"] == asset_id
+            for item in self.inventory_manager.get_our_inventory()
+        )
 
     async def _update_listing(self, listing: dict) -> None:
-        logging.debug(f"Updating listing {listing=}")
+        logger.debug(f"Updating listing {listing=}")
 
         sku = listing["sku"]
         intent = listing["intent"]
@@ -207,14 +214,14 @@ class ListingManager(BaseManager):
         sku: str,
         intent: str,
     ) -> ListingConstruct | None:
-        logging.debug(f"Creating construct for listing {intent=} {sku=}")
+        logger.debug(f"Creating construct for listing {intent=} {sku=}")
 
         # listing random craft hats and weps not supported
         if sku in ["-50;6", "-100;6"]:
             return None
 
         if self.is_listed(sku, intent):
-            logging.debug(f"{intent} listing for {sku} already exists")
+            logger.debug(f"{intent} listing for {sku} already exists")
             return None
 
         item = self.database.get_item(sku)
@@ -233,26 +240,26 @@ class ListingManager(BaseManager):
         max_stock = listing_variables["max_stock"]
 
         if not has_enough_stock(intent, in_stock):
-            logging.debug(f"Not enough stock for {sku} to create a sell listing")
+            logger.debug(f"Not enough stock for {sku} to create a sell listing")
             return None
 
         if surpasses_max_stock(intent, in_stock, max_stock):
-            logging.debug(f"Max stock reached for {sku} to create a buy listing")
+            logger.debug(f"Max stock reached for {sku} to create a buy listing")
             return None
 
         if intent == "buy" and not self.has_enough_pure(keys, metal):
-            logging.debug(f"Not enough pure for {sku} to create a buy listing")
+            logger.debug(f"Not enough pure for {sku} to create a buy listing")
             return None
 
         asset_id = 0
 
         if intent == "sell":
             asset_id = self._get_asset_id_for_sku(sku)
-            logging.debug(f"Asset ID for {sku} is {asset_id}")
+            logger.debug(f"Asset ID for {sku} is {asset_id}")
 
         details = self.get_listing_details(sku, intent, currencies)
-        logging.debug(f"creating listing {sku=} {intent=} {currencies=} {asset_id=}")
-        logging.debug(f"{details=}")
+        logger.debug(f"creating listing {sku=} {intent=} {currencies=} {asset_id=}")
+        logger.debug(f"{details=}")
 
         return ListingConstruct(
             sku,
@@ -264,7 +271,7 @@ class ListingManager(BaseManager):
         )
 
     def create_sell_constructs(self) -> list[ListingConstruct]:
-        logging.debug("Collecting data for sell listings...")
+        logger.debug("Collecting data for sell listings...")
 
         listings = []
         skus = self.get_priced_skus()
@@ -279,7 +286,7 @@ class ListingManager(BaseManager):
 
             # item has to be priced
             if sku not in skus:
-                logging.debug(f"{sku} does not have both buy and sell price")
+                logger.debug(f"{sku} does not have both buy and sell price")
                 continue
 
             data = self.create_listing_construct(sku, "sell")
@@ -292,7 +299,7 @@ class ListingManager(BaseManager):
         return listings
 
     def create_buy_constructs(self) -> list[ListingConstruct]:
-        logging.debug("Collecting data for buy listings...")
+        logger.debug("Collecting data for buy listings...")
 
         skus = self.get_priced_skus()
         listings = []
@@ -314,18 +321,18 @@ class ListingManager(BaseManager):
             return False
 
         listing = await self.backpack_tf.create_listing(**data.listing)
-        logging.debug(f"{asdict(listing)}")
+        logger.debug(f"{asdict(listing)}")
 
         if listing.id:
             self.set_listing(listing, data)
 
-            logging.info(f"{intent.capitalize()} listing was created for {sku}")
+            logger.info(f"{intent.capitalize()} listing was created for {sku}")
             return True
 
         return False
 
     async def create_listings(self) -> None:
-        logging.info("Creating listings...")
+        logger.info("Creating listings...")
 
         created_listings = 0
         listings = self.create_sell_constructs() + self.create_buy_constructs()
@@ -333,7 +340,7 @@ class ListingManager(BaseManager):
         listings_created = await self.backpack_tf.create_listings(
             [i.listing for i in listings],
         )
-        logging.debug(f"{[asdict(i) for i in listings_created]}")
+        logger.debug(f"{[asdict(i) for i in listings_created]}")
 
         for construct in listings:
             sku = construct.sku
@@ -342,21 +349,21 @@ class ListingManager(BaseManager):
 
             # probably not enough pure, so listing is not active
             if listing is None:
-                logging.debug(f"No matching listing found for {intent} {sku}")
+                logger.debug(f"No matching listing found for {intent} {sku}")
                 continue
 
             self.set_listing(listing, construct)
             created_listings += 1
 
         if not created_listings:
-            logging.warning("No listings were created")
+            logger.warning("No listings were created")
         else:
-            logging.info(f"Created {created_listings} listings")
+            logger.info(f"Created {created_listings} listings")
 
-        logging.info("Done with creating listings")
+        logger.info("Done with creating listings")
 
     async def delete_listing(self, sku: str, intent: str) -> None:
-        logging.debug(f"Removing {intent} listing for {sku}")
+        logger.debug(f"Removing {intent} listing for {sku}")
 
         if not self.is_listed(sku, intent):
             raise ListingDoesNotExist
@@ -373,42 +380,42 @@ class ListingManager(BaseManager):
             success = await self.backpack_tf.delete_listing_by_item_name(item_name)
 
         if success is not True:
-            logging.error(f"Error when trying to delete {intent} listing for {sku}")
-            logging.error(success)
+            logger.error(f"Error when trying to delete {intent} listing for {sku}")
+            logger.error(success)
             return
 
         del self._listings[key]
-        logging.info(f"Deleted {intent} listing for {sku}")
+        logger.info(f"Deleted {intent} listing for {sku}")
 
     async def run(self) -> None:
         if not await self.set_user_agent():
-            logging.error("Error when trying to register Backpack.TF user agent")
+            logger.error("Error when trying to register Backpack.TF user agent")
             return
 
-        logging.info("Backpack.TF user agent is now active")
+        logger.info("Backpack.TF user agent is now active")
         await self.backpack_tf.delete_all_listings()
         self._is_ready = True
-        logging.info("Deleted all listings")
+        logger.info("Deleted all listings")
 
         while True:
             if self._has_updated_listings or not self._listings:
                 await asyncio.sleep(1)
                 continue
 
-            logging.info("Updating our listings...")
+            logger.info("Updating our listings...")
 
             for i in self._listings:
                 listing = self._listings[i]
                 await self._update_listing(listing)
 
-            logging.info("All listings were updated!")
+            logger.info("All listings were updated!")
 
             self._has_updated_listings = True
 
     async def close(self) -> None:
         await self.session.close()
         await self.backpack_tf.delete_all_listings()
-        logging.info("Deleted all listings")
+        logger.info("Deleted all listings")
         self._listings.clear()
         await self.backpack_tf.stop_user_agent()
-        logging.info("Stopped Backpack.TF user agent")
+        logger.info("Stopped Backpack.TF user agent")

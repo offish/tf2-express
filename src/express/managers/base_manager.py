@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ..express import Express
+    from express.express import Express
 
 
 class BaseManager:

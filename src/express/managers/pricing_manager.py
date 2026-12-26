@@ -1,16 +1,18 @@
 # Copyright (c) 2026 offish
 
 import asyncio
-import logging
 from typing import Any
 
 from aiohttp import ClientSession
 from tf2_utils.utils import to_scrap
 
-from ..exceptions import NoKeyPrice, WrongPriceFormat
-from ..pricers.price_providers import get_price_provider
-from ..utils import filter_skus, has_invalid_price_format
-from .base_manager import BaseManager
+from express.exceptions import NoKeyPrice, WrongPriceFormat
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+from express.pricers.price_providers import get_price_provider
+from express.utils import filter_skus, has_invalid_price_format
+
+logger = get_logger()
 
 
 class PricingManager(BaseManager):
@@ -91,11 +93,10 @@ class PricingManager(BaseManager):
         prices: dict[str, dict],
         notify_listing_manager: bool = True,
     ) -> None:
-        for sku in prices:
-            price = prices[sku]
+        for sku, price in prices.items():
             await self.update_price(sku, price, notify_listing_manager)
 
-        logging.info(f"Updated prices for {len(prices)} items")
+        logger.info(f"Updated prices for {len(prices)} items")
 
     async def get_and_update_price(self, sku: str) -> None:
         price = await self.provider.get_price(sku)
@@ -108,24 +109,24 @@ class PricingManager(BaseManager):
         prices = await self.provider.get_multiple_prices(skus)
 
         if not prices:
-            logging.warning(f"No price data received for {skus} ({prices})")
+            logger.warning(f"No price data received for {skus} ({prices})")
             return None
 
         await self.update_prices(prices)
         return None
 
     async def update_pricelist(self) -> None:
-        logging.info("Updating autopriced items...")
+        logger.info("Updating autopriced items...")
 
         autopriced_items = self.database.get_autopriced()
         skus = filter_skus(autopriced_items)
 
         if not skus:
-            logging.info("No autopriced items to update")
+            logger.info("No autopriced items to update")
             return
 
         prices = await self.provider.get_multiple_prices(skus)
-        logging.debug(f"Got prices for {len(prices)} out of {len(skus)} items")
+        logger.debug(f"Got prices for {len(prices)} out of {len(skus)} items")
         # dont notify listing manager, we will create listings after this
         await self.update_prices(prices, notify_listing_manager=False)
 
@@ -174,7 +175,7 @@ class PricingManager(BaseManager):
             if not skus:
                 continue
 
-            logging.info("Pricelist has changed, updating prices and listings...")
+            logger.info("Pricelist has changed, updating prices and listings...")
             await self.get_and_update_prices(skus)
 
             autopriced_items = self.database.get_autopriced()

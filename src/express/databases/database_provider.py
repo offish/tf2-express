@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 import logging
 from typing import Any
 
@@ -88,7 +90,11 @@ class DatabaseProvider:
 
     def get_autopriced(self) -> list[dict]:
         items = self.get_items()
-        return [item for item in items if item.get("autoprice", False) and item["sku"] != "-100;6"]
+        return [
+            item
+            for item in items
+            if item.get("autoprice", False) and item["sku"] != "-100;6"
+        ]
 
     def get_autopriced_skus(self) -> list[str]:
         return [item["sku"] for item in self.get_autopriced()]

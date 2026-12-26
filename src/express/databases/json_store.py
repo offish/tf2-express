@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 import json
 import logging
 import time

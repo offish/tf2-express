@@ -1,37 +1,37 @@
 # Copyright (c) 2026 offish
 
 
-class ExpressException(Exception):
+class ExpressError(Exception):
     pass
 
 
-class ListingDoesNotExist(ExpressException):
+class InvalidListingError(ExpressError):
     pass
 
 
-class SKUNotFound(ExpressException):
+class SKUNotFoundError(ExpressError):
     pass
 
 
-class MissingBackpackTFToken(ExpressException):
+class BackpackTFTokenError(ExpressError):
     pass
 
 
-class MissingAPIKey(ExpressException):
+class APIKeyError(ExpressError):
     pass
 
 
-class NoKeyPrice(ExpressException):
+class NoKeyPriceError(ExpressError):
     pass
 
 
-class WrongPriceFormat(ExpressException):
+class PriceFormatError(ExpressError):
     pass
 
 
-class NoModuleFound(ExpressException):
+class NoModuleFoundError(ExpressError):
     pass
 
 
-class OptionsError(ExpressException):
+class OptionsError(ExpressError):
     pass

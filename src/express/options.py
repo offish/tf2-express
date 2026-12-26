@@ -1,10 +1,10 @@
 # Copyright (c) 2026 offish
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from express.exceptions import MissingAPIKey, MissingBackpackTFToken, OptionsError
-from express.utils import get_and_read_json_file
+from express.helpers import get_and_read_json_file
 
 
 @dataclass
@@ -12,10 +12,10 @@ class GeneralOptions:
     price_provider: str = "pricedb"
     database_provider: str = "mongodb"
     check_updates: bool = True
-    groups: list[int] = field(default_factory=list)
-    owners: list[str] = field(default_factory=list)  # list of owner steam id64
-    blacklist: list[str] = field(default_factory=list)  # list of blacklisted steam id64
-    client_options: dict = field(default_factory=dict)  # client options for steam.py
+    groups: list[int] | None = None
+    owners: list[str] | None = None  # list of owner steam id64
+    blacklist: list[str] | None = None  # list of blacklisted steam id64
+    client_options: dict | None = None  # client options for steam.py
 
 
 @dataclass
@@ -43,6 +43,7 @@ class InventoryOptions:
 
 @dataclass
 class OffersOptions:
+    process_offers: bool = True  # handle incoming offers
     enable_craft_hats: bool = False  # enable random craft hats
     accept_donations: bool = False
     counter_wrong_values: bool = False  # counter offers with wrong values
@@ -63,7 +64,7 @@ class DiscordOptions:
     enable: bool = False
     token: str = ""
     channel_id: str = ""
-    owner_ids: list[str] = field(default_factory=list)
+    owner_ids: list[str] | None = None
 
 
 @dataclass
@@ -81,13 +82,6 @@ class CopyTradeOptions:
 
 
 @dataclass
-class ExpressTFOptions:
-    enable: bool = False
-    uri: str = ""
-    token: str = ""
-
-
-@dataclass
 class Options:
     username: str
     general: GeneralOptions
@@ -99,22 +93,24 @@ class Options:
     friends: FriendsOptions
     arbitrage: ArbitrageOptions
     copy_trade: CopyTradeOptions
-    express_tf: ExpressTFOptions
 
 
 def get_option(data: dict, option: Any) -> Any | None:
     annotations = option.__annotations__
     name = option.__name__
 
-    for key in data:
+    for key, value in data.items():
         if key not in annotations:
             msg = f'Option "{key}" does not exist in {name}'
             raise OptionsError(msg)
 
-        value = type(data[key])
         correct_type = annotations[key]
 
-        if name != "Options" and correct_type != list[str] and value != correct_type:
+        if (
+            name != "Options"
+            and correct_type != list[str]
+            and type(value) is not correct_type
+        ):
             msg = f'Option "{key}" in {name} is not a {correct_type}'
             raise OptionsError(msg)
 
@@ -139,7 +135,6 @@ def get_options(username: str) -> Options:
         "discord": DiscordOptions,
         "copy_trade": CopyTradeOptions,
         "arbitrage": ArbitrageOptions,
-        "express_tf": ExpressTFOptions,
     }
 
     for key in pairs:

@@ -1,7 +1,9 @@
+# Copyright (c) 2026 offish
+
 import pytest
 from aiohttp import ClientSession
-
 from express.pricers.price_providers import get_price_provider
+
 from express.pricers.pricedb import PriceDB
 from express.utils import has_correct_price_format
 

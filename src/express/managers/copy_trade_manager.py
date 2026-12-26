@@ -1,10 +1,10 @@
 # Copyright (c) 2026 offish
 
-from ..exceptions import NoModuleFound
-from .base_manager import BaseManager
+from express.exceptions import NoModuleFound
+from express.managers.base_manager import BaseManager
 
 try:
-    from ..ext.copy_trade import CopyTrade
+    from express.ext.copy_trade import CopyTrade
 except ImportError:
     CopyTrade = None
 

@@ -6,7 +6,7 @@ import uvicorn
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .base_manager import BaseManager
+from express.managers.base_manager import BaseManager
 
 LOGGING_CONFIG = {
     "version": 1,
@@ -103,11 +103,6 @@ class APIManager(BaseManager):
         self.app.include_router(router)
 
     async def run(self) -> None:
-        config = uvicorn.Config(
-            self.app,
-            host="127.0.0.1",
-            port=8010,
-            # log_config=LOGGING_CONFIG,
-        )
+        config = uvicorn.Config(self.app, host="127.0.0.1", port=8010)
         server = uvicorn.Server(config)
         await server.serve()

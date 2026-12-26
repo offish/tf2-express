@@ -1,12 +1,13 @@
 # Copyright (c) 2026 offish
 
-import logging
-
 from steam import Message
 from tf2_utils import swap_intent
 
-from ..command import clamp_amount, parse_command
-from .base_manager import BaseManager
+from express.command import clamp_amount, parse_command
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+
+logger = get_logger()
 
 
 class ChatManager(BaseManager):
@@ -44,7 +45,7 @@ class ChatManager(BaseManager):
         intent = data["intent"]
         amount = data["amount"]
         identifier = data["sku"] if data["is_sku"] else data["item_name"]
-        logging.info(f"{steam_id} wants to {intent} {amount} of {identifier}")
+        logger.info(f"{steam_id} wants to {intent} {amount} of {identifier}")
 
         # swap intents
         intent = swap_intent(intent)

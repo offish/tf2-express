@@ -1,7 +1,6 @@
 # Copyright (c) 2026 offish
 
 import asyncio
-import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -23,9 +22,12 @@ from tf2_utils import (
     to_scrap,
 )
 
-from ..conversion import item_data_to_item_object, item_object_to_item_data
-from ..utils import is_only_taking_items, is_two_sided_offer, swap_intent
-from .base_manager import BaseManager
+from express.conversion import item_data_to_item_object, item_object_to_item_data
+from express.logger import get_logger
+from express.managers.base_manager import BaseManager
+from express.utils import is_only_taking_items, is_two_sided_offer, swap_intent
+
+logger = get_logger()
 
 
 class TradeManager(BaseManager):
@@ -48,20 +50,20 @@ class TradeManager(BaseManager):
         action_name: str,
         action_func: Callable,
     ) -> None:
-        logging.info(f"{action_name.capitalize()} offer #{trade.id}...")
+        logger.info(f"{action_name.capitalize()} offer #{trade.id}...")
         tries = 5
 
         for i in range(tries):
             try:
                 return await action_func()
             except ValueError as e:
-                logging.debug(f"Error {action_name.lower()}: {e}")
+                logger.debug(f"Error {action_name.lower()}: {e}")
                 return None
             except steam.errors.HTTPException as e:
-                logging.debug(f"Error {action_name.lower()}: {e}")
+                logger.debug(f"Error {action_name.lower()}: {e}")
                 await asyncio.sleep(2**i)
 
-        logging.warning(
+        logger.warning(
             f"Failed when {action_name.lower()} offer #{trade.id} after {tries} attempts",
         )
         return None
@@ -86,7 +88,11 @@ class TradeManager(BaseManager):
 
         # if item does not have a price, but is a craft hat
         # use the craft hat sku instead
-        if not self.database.has_price(sku) and Item(item).is_craft_hat() and self.options.offers.enable_craft_hats:
+        if (
+            not self.database.has_price(sku)
+            and Item(item).is_craft_hat()
+            and self.options.offers.enable_craft_hats
+        ):
             sku = "-100;6"
 
         return sku
@@ -175,7 +181,7 @@ class TradeManager(BaseManager):
                 has_unpriced = True
                 break
 
-            logging.debug(f"{intent} {sku=} has {value=}")
+            logger.debug(f"{intent} {sku=} has {value=}")
             total += value
 
         # total scrap
@@ -188,7 +194,7 @@ class TradeManager(BaseManager):
         intent: str,
         scrap_value: int | None = None,
     ) -> tuple[bool, int, int]:
-        logging.debug("checking if values for offer is equal...")
+        logger.debug("checking if values for offer is equal...")
         their_value = 0
         our_value = 0
 
@@ -232,19 +238,19 @@ class TradeManager(BaseManager):
         selected_items = []
         total_scrap_value = 0
 
-        logging.debug(f"{key_scrap_price=} with {swapped_intent=} ({scrap_value=})")
+        logger.debug(f"{key_scrap_price=} with {swapped_intent=} ({scrap_value=})")
 
         selected_inventory.reverse()
 
         for item in selected_inventory:
             if len(item_list) == 0:
-                logging.debug("Found all items for offer")
+                logger.debug("Found all items for offer")
                 break
 
             asset_id = item["assetid"]
 
             if int(asset_id) == 0:
-                logging.warning(f"Item {item} has no asset id, skipping")
+                logger.warning(f"Item {item} has no asset id, skipping")
                 continue
 
             item_identifier = item["sku"] if item_type == "sku" else asset_id
@@ -253,14 +259,14 @@ class TradeManager(BaseManager):
                 continue
 
             sku = self._get_sku(item)
-            logging.debug(f"{item_identifier=} as {sku=} {asset_id=}")
+            logger.debug(f"{item_identifier=} as {sku=} {asset_id=}")
 
             if not scrap_value and sku not in all_skus:
-                logging.warning(f"We are not banking {sku}!")
+                logger.warning(f"We are not banking {sku}!")
                 return None
 
             if not scrap_value and not self.database.has_price(sku):
-                logging.warning(f"Item {sku} does not have a price")
+                logger.warning(f"Item {sku} does not have a price")
                 return None
 
             scrap = 0
@@ -271,16 +277,16 @@ class TradeManager(BaseManager):
                 keys, metal = self.database.get_price(sku, intent)
                 scrap = key_scrap_price * keys + to_scrap(metal)
 
-            logging.debug(f"{sku=} has {intent} {scrap=}")
+            logger.debug(f"{sku=} has {intent} {scrap=}")
 
             total_scrap_value += scrap
             selected_items.append(item)
             item_list.remove(item_identifier)
 
-        logging.debug(f"{len(selected_items)=} {len(items)=}")
+        logger.debug(f"{len(selected_items)=} {len(items)=}")
 
         if len(selected_items) != len(items):
-            logging.warning("Not all items were found")
+            logger.warning("Not all items were found")
             return None
 
         return (selected_items, total_scrap_value)
@@ -328,11 +334,11 @@ class TradeManager(BaseManager):
         currencies.calculate()
 
         if not currencies.is_possible:
-            logging.warning("Currencies does not add up for trade")
+            logger.warning("Currencies does not add up for trade")
             return None
 
         their_metal, our_metal = currencies.get_currencies()
-        logging.debug(f"currencies adds up {len(their_metal)=} {len(our_metal)=}")
+        logger.debug(f"currencies adds up {len(their_metal)=} {len(our_metal)=}")
         their_items += their_metal
         our_items += our_metal
 
@@ -365,11 +371,11 @@ class TradeManager(BaseManager):
         )
 
         if data is None:
-            logging.warning("Error, could not get items for offer")
+            logger.warning("Error, could not get items for offer")
             return None
 
         their_items, our_items = data
-        logging.debug(f"{len(their_items)=} {len(our_items)=}")
+        logger.debug(f"{len(their_items)=} {len(our_items)=}")
         is_adding_up, their_value, our_value = self._item_values_adds_up(
             their_items,
             our_items,
@@ -378,16 +384,22 @@ class TradeManager(BaseManager):
         )
 
         if not is_adding_up:
-            logging.warning("Error, values in offer did not add up!")
+            logger.warning("Error, values in offer did not add up!")
             return None
 
-        logging.debug(f"Value for trade was equal {their_value=} {our_value=}")
+        logger.debug(f"Value for trade was equal {their_value=} {our_value=}")
 
         offer_data["their_value"] = their_value
         offer_data["our_value"] = our_value
 
-        our_items = [item_data_to_item_object(self.client._state, self.client.user, item) for item in our_items]
-        their_items = [item_data_to_item_object(self.client._state, partner, item) for item in their_items]
+        our_items = [
+            item_data_to_item_object(self.client._state, self.client.user, item)
+            for item in our_items
+        ]
+        their_items = [
+            item_data_to_item_object(self.client._state, partner, item)
+            for item in their_items
+        ]
 
         if message is None:
             message = self.options.messages.send_offer
@@ -413,12 +425,12 @@ class TradeManager(BaseManager):
         intent = "sell"
 
         if not our_non_pure_skus and not their_non_pure_skus:
-            logging.info("No non-pure items to counter offer, declining...")
+            logger.info("No non-pure items to counter offer, declining...")
             await self.decline(trade)
             return
 
         if our_non_pure_skus and their_non_pure_skus:
-            logging.info(
+            logger.info(
                 "Both sides have non-pure items, cannot counter offer, declining...",
             )
             await self.decline(trade)
@@ -432,7 +444,7 @@ class TradeManager(BaseManager):
 
         skus = our_non_pure_skus + their_non_pure_skus
 
-        logging.info(f"Counter offering {skus} to {trade.user.name}...")
+        logger.info(f"Counter offering {skus} to {trade.user.name}...")
         data = await self._create_offer(
             trade.user,
             skus,
@@ -442,7 +454,7 @@ class TradeManager(BaseManager):
         )
 
         if data is None:
-            logging.warning("Counter offer could not be created")
+            logger.warning("Counter offer could not be created")
             return
 
         offer, offer_data = data
@@ -467,41 +479,44 @@ class TradeManager(BaseManager):
         our_items_amount = len(trade.sending)
         items_amount = their_items_amount + our_items_amount
 
-        logging.info(f"Processing offer #{trade.id} from {partner.name}...")
-        logging.info(f"Offer contains {items_amount} item(s)")
+        logger.info(f"Processing offer #{trade.id} from {partner.name}...")
+        logger.info(f"Offer contains {items_amount} item(s)")
 
         if self.is_blacklisted(partner_id):
-            logging.info(f"Offer is from blacklisted user ({partner.name})")
+            logger.info(f"Offer is from blacklisted user ({partner.name})")
             return await self.decline(trade)
 
         if self.is_owner(partner_id):
-            logging.info(f"Offer is from owner ({partner.name})")
+            logger.info(f"Offer is from owner ({partner.name})")
             return await self.accept(trade)
 
         if await self.listing_manager.is_backpack_tf_banned(partner_id):
-            logging.info("User is banned on Backpack.TF")
+            logger.info("User is banned on Backpack.TF")
             return await self.decline(trade)
 
         # nothing on our side
         if trade.is_gift():
-            logging.info("User is trying to give items")
+            logger.info("User is trying to give items")
 
             if self.options.offers.accept_donations:
                 await self.accept(trade)
             else:
-                logging.info("Ignoring gift offer")
+                logger.info("Ignoring gift offer")
             return None
 
         # decline trade holds
-        if await partner.escrow() is not None and self.options.offers.decline_trade_hold:
-            logging.info("User has a trade hold")
+        if (
+            await partner.escrow() is not None
+            and self.options.offers.decline_trade_hold
+        ):
+            logger.info("User has a trade hold")
             return await self.decline(trade)
 
         their_items = [item_object_to_item_data(i) for i in trade.receiving]
         our_items = [item_object_to_item_data(i) for i in trade.sending]
 
         if self.is_arbitrage_offer(their_items, our_items):
-            logging.info("Offer is an arbitrage offer")
+            logger.info("Offer is an arbitrage offer")
             return await self.arbitrage.process_offer(
                 trade,
                 their_items,
@@ -511,18 +526,18 @@ class TradeManager(BaseManager):
 
         # only items on our side
         if is_only_taking_items(their_items_amount, our_items_amount):
-            logging.info("User is trying to take items")
+            logger.info("User is trying to take items")
             return await self.counter_taking_offer(trade, our_items)
 
         # should never not be a two sided offer here
         if not is_two_sided_offer(their_items_amount, our_items_amount):
-            logging.info("Error encountered when checking offer, ignoring...")
+            logger.info("Error encountered when checking offer, ignoring...")
             return None
 
-        logging.info("Offer is valid, calculating...")
+        logger.info("Offer is valid, calculating...")
 
         if self._surpasses_max_stock(their_items):
-            logging.warning("Trade would surpass our max stock, ignoring offer")
+            logger.warning("Trade would surpass our max stock, ignoring offer")
             return None
 
         all_skus = self.database.get_skus()
@@ -539,24 +554,22 @@ class TradeManager(BaseManager):
         their_value = to_refined(their_value)
         our_value = to_refined(our_value)
 
-        summary = (
-            f"Their value: {their_value} ref, our value: {our_value} ref, difference: {refinedify(difference)} ref"
-        )
+        summary = f"Their value: {their_value} ref, our value: {our_value} ref, difference: {refinedify(difference)} ref"
 
-        logging.info(summary)
+        logger.info(summary)
 
         if has_unpriced:
-            logging.warning("Offer has unpriced items on our side, ignoring offer")
+            logger.warning("Offer has unpriced items on our side, ignoring offer")
             return None
 
         if their_value >= our_value:
             return await self.accept(trade)
 
         if self.options.offers.counter_wrong_values:
-            logging.info("Counter offering...")
+            logger.info("Counter offering...")
             return await self.counter_offer(trade, our_items, their_items)
 
-        logging.info("Ignoring offer as automatic decline is disabled")
+        logger.info("Ignoring offer as automatic decline is disabled")
         return None
 
     async def _check_stale_offer(self, trade: steam.TradeOffer) -> None:
@@ -574,13 +587,13 @@ class TradeManager(BaseManager):
         delta = datetime.now(UTC) - updated
         delta_seconds = round(delta.total_seconds(), 1)
         expire_time = self.options.offers.cancel_sent_after_seconds
-        logging.debug(f"{trade.id=} updated {delta_seconds=} ago {expire_time=}")
+        logger.debug(f"{trade.id=} updated {delta_seconds=} ago {expire_time=}")
 
         if delta_seconds < expire_time:
-            logging.debug(f"{trade.id=} not stale")
+            logger.debug(f"{trade.id=} not stale")
             return
 
-        logging.info(
+        logger.info(
             f"Offer #{trade.id} is stale, no action past {delta_seconds} seconds",
         )
         await self.cancel(trade)
@@ -612,17 +625,17 @@ class TradeManager(BaseManager):
         assert intent in ["buy", "sell"]
         assert item_type in ["sku", "asset_id"]
 
-        logging.debug(
+        logger.debug(
             f"Sending offer to {partner.name} {intent=} {items=} {item_type=}",
         )
         steam_id = str(partner.id64)
 
         if self.is_blacklisted(steam_id):
-            logging.info("User is blacklisted, not sending offer")
+            logger.info("User is blacklisted, not sending offer")
             return 0
 
         if await self.listing_manager.is_backpack_tf_banned(steam_id):
-            logging.info("User is banned on Backpack.TF, not sending offer")
+            logger.info("User is banned on Backpack.TF, not sending offer")
             return 0
 
         await self.client.bot_is_ready_and_prices_updated()
@@ -639,16 +652,16 @@ class TradeManager(BaseManager):
             return 0
 
         offer, offer_data = data
-        logging.info(f"Sending offer to {partner.name}...")
+        logger.info(f"Sending offer to {partner.name}...")
 
         try:
             await partner.send(trade=offer)
         except steam.errors.HTTPException:
-            logging.warning(f"There was an error while sending offer to {partner.name}")
+            logger.warning(f"There was an error while sending offer to {partner.name}")
             return 0
 
         self.client.add_offer_data(offer.id, offer_data)
-        logging.info(f"Sent offer for {items} to {partner.name}")
+        logger.info(f"Sent offer for {items} to {partner.name}")
 
         return offer.id
 
@@ -665,10 +678,10 @@ class TradeManager(BaseManager):
         partner = await self.client.fetch_user(int(steam_id))
 
         if not partner:
-            logging.warning(f"Could not find user {steam_id}")
+            logger.warning(f"Could not find user {steam_id}")
             return -1
 
-        logging.debug(f"{partner.name} {intent=} has {steam_id=} {token=}")
+        logger.debug(f"{partner.name} {intent=} has {steam_id=} {token=}")
 
         return await self.send_offer(
             partner,
@@ -689,7 +702,7 @@ class TradeManager(BaseManager):
         state_name = trade.state.name.lower()
         was_accepted = trade.state == steam.TradeOfferState.Accepted
 
-        logging.info(f"Offer #{offer_id} with {trade.user.name} was {state_name}")
+        logger.info(f"Offer #{offer_id} with {trade.user.name} was {state_name}")
 
         if trade.state == steam.TradeOfferState.Active:
             return
@@ -740,7 +753,7 @@ class TradeManager(BaseManager):
         await self.inventory_manager.fetch_our_inventory()
         self.inventory_manager.set_inventory_changed()
 
-        logging.info("Inventory was updated")
+        logger.info("Inventory was updated")
 
         if self.options.arbitrage.enable and was_accepted:
             await self.arbitrage.after_offer_accepted(their_items, our_items)
@@ -748,7 +761,7 @@ class TradeManager(BaseManager):
     async def run(self) -> None:
         # checks for stale offers
         while True:
-            logging.debug("Checking for stale offers...")
+            logger.debug("Checking for stale offers...")
 
             for trade in self.client.trades:
                 await self._check_stale_offer(trade)

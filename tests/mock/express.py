@@ -1,3 +1,6 @@
+# Copyright (c) 2026 offish
+
+
 class Express:
     def __init__(self, steam_id: str, options) -> None:
         self.steam_id = steam_id

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 import pytest
 
 from express.databases.database_providers import get_database_provider
@@ -8,7 +10,8 @@ path = database.items_file
 database._write_json(path, [])  # clear database
 
 
-def test_get_price() -> None:
+@pytest.paramterize()
+def test_get_price(sku: str, intent: str, price: tuple[int, float]) -> None:
     assert database.get_price("5000;6", "buy") == (0, 0.11)
     assert database.get_price("5001;6", "buy") == (0, 0.33)
     assert database.get_price("5002;6", "buy") == (0, 1.0)

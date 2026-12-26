@@ -1,7 +1,6 @@
 # Copyright (c) 2026 offish
 # ruff: noqa: ERA001
 
-import logging
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -9,7 +8,11 @@ from aiohttp import ClientSession
 from socketio import AsyncClient
 from socketio.exceptions import ConnectionError
 
-from .price_provider import PriceProvider
+from express.logger import get_logger
+from express.pricers.price_provider import PriceProvider
+
+logger = get_logger()
+
 
 # NOTE: prices are on the format we expect, so no need to format it
 # {
@@ -27,15 +30,15 @@ class BasePriceDB:
         self.session = session
         self.api_url = "https://pricedb.io/api"
 
-    async def request(self, method: str, endpoint: str, **kwargs) -> dict:
+    async def request(self, method: str, endpoint: str, **kwargs: Any) -> dict:
         url = f"{self.api_url}/{endpoint}"
 
-        logging.debug(f"requesting {method} {url} with {kwargs}")
+        logger.debug(f"requesting {method} {url} with {kwargs}")
 
         async with self.session.request(method.upper(), url, **kwargs) as resp:
             resp.raise_for_status()
             data = await resp.json()
-            logging.debug(f"got data for {url} {str(data)[:50]}")
+            logger.debug(f"got data for {url} {str(data)[:50]}")
 
         return data
 
@@ -89,13 +92,13 @@ class PriceDB(BasePriceDB, PriceProvider):
         self.sio.on("connect_error", self.on_connect_error)
 
     async def on_connect(self) -> None:
-        logging.info("Connected to PriceDB socket")
+        logger.info("Connected to PriceDB socket")
 
     async def on_disconnect(self) -> None:
-        logging.warning("Disconnected from PriceDB socket")
+        logger.warning("Disconnected from PriceDB socket")
 
     async def on_connect_error(self, data) -> None:
-        logging.warning(f"Connection error: {data}")
+        logger.warning(f"Connection error: {data}")
 
     async def on_price_update(self, data: dict) -> None:
         # Data recevied looks like this (the format we expect)
@@ -110,7 +113,7 @@ class PriceDB(BasePriceDB, PriceProvider):
         #     "buy": {"keys": 1, "metal": 5.66},
         #     "sell": {"keys": 1, "metal": 14.88},
         # }
-        # logging.debug(f"got data: {data}")
+        # logger.debug(f"got data: {data}")
 
         if data.get("success") is not True:
             return
@@ -118,14 +121,14 @@ class PriceDB(BasePriceDB, PriceProvider):
         await self.callback(data)
 
     async def listen(self) -> None:
-        logging.info("Connecting to PriceDB socket...")
+        logger.info("Connecting to PriceDB socket...")
 
         while True:
             try:
                 await self.sio.connect("ws://ws.pricedb.io/")
                 break
             except ConnectionError:
-                logging.warning("Failed to connect to PriceDB socket - retrying in 5s")
+                logger.warning("Failed to connect to PriceDB socket - retrying in 5s")
                 await self.sio.sleep(5)
                 continue
 

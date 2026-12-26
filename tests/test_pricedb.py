@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from express.pricers.pricedb import BasePriceDB
 from express.utils import has_correct_price_format
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from express.command import parse_command
 
 

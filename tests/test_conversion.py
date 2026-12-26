@@ -1,3 +1,5 @@
+# Copyright (c) 2026 offish
+
 from typing import Any
 
 from express.conversion import item_data_to_item_object
