@@ -8,11 +8,11 @@ from typing import Any
 
 from tf2_utils import is_metal
 
-from ..exceptions import SKUNotFound
-from .database_provider import DatabaseProvider
+from express.databases.base_database import BaseDatabase
+from express.exceptions import SKUNotFoundError
 
 
-class JSON(DatabaseProvider):
+class JSON(BaseDatabase):
     def __init__(self, username: str) -> None:
         self.name = username
 
@@ -124,7 +124,7 @@ class JSON(DatabaseProvider):
 
         if not data:
             msg = f"{sku} does not exist in database!"
-            raise SKUNotFound(msg)
+            raise SKUNotFoundError(msg)
 
         autoprice = data["autoprice"]
         max_stock = data["max_stock"]
@@ -152,26 +152,3 @@ class JSON(DatabaseProvider):
         items = [item for item in items if item["sku"] != sku]
         self._write_json(self.items_file, items)
         logging.info(f"Removed {sku} from the database")
-
-    def insert_arbitrage(self, data: dict) -> None:
-        arbitrages = self._read_json(self.arbitrage_file)
-        arbitrages.append(data)
-        self._write_json(self.arbitrage_file, arbitrages)
-
-    def update_arbitrage(self, sku: str, data: dict) -> None:
-        arbitrages = self._read_json(self.arbitrage_file)
-
-        for i, arb in enumerate(arbitrages):
-            if arb["sku"] == sku:
-                arbitrages[i] = data
-                break
-
-        self._write_json(self.arbitrage_file, arbitrages)
-
-    def delete_arbitrage(self, sku: str) -> None:
-        arbitrages = self._read_json(self.arbitrage_file)
-        arbitrages = [arb for arb in arbitrages if arb["sku"] != sku]
-        self._write_json(self.arbitrage_file, arbitrages)
-
-    def get_arbitrages(self) -> list[dict]:
-        return self._read_json(self.arbitrage_file)

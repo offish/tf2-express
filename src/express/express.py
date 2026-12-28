@@ -2,13 +2,14 @@
 
 import asyncio
 import atexit
-import time
-from typing import TYPE_CHECKING
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 import steam
 from tf2_utils import to_scrap
 
-from express.databases.database_providers import get_database_provider
+from express import helpers
+from express.databases import get_database_provider
 from express.logger import get_logger
 from express.managers.api_manager import APIManager
 from express.managers.arbitrage_manager import ArbitrageManager
@@ -20,6 +21,7 @@ from express.managers.listing_manager import ListingManager
 from express.managers.pricing_manager import PricingManager
 from express.managers.trade_manager import TradeManager
 from express.options import Options
+from express.utils import TIMEZONE
 
 if TYPE_CHECKING:
     from express.managers.base_manager import BaseManager
@@ -29,12 +31,11 @@ logger = get_logger()
 
 class Express(steam.Client):
     def __init__(self, options: Options) -> None:
-        self.started_at = time.time()
+        self.started_at = datetime.now(TIMEZONE)
 
         self.options = options
         self.are_prices_updated = False
         self.pending_offer_users = set()
-        self.pending_site_offers = {}
         self.processed_offers = {}
         self.is_bot_ready = False
 
@@ -49,11 +50,13 @@ class Express(steam.Client):
         self.chat_manager = None
         self.api_manager = None
 
+        client_options = options.general.client_options or {}
+
         super().__init__(
             app=steam.TF2,
             state=steam.PersonaState.LookingToTrade,
             language=steam.Language.English,
-            **options.general.client_options,
+            **client_options,
         )
 
         self.database = get_database_provider(
@@ -62,6 +65,10 @@ class Express(steam.Client):
         )
 
     async def setup(self) -> None:
+        # option attributes
+        self.owners = helpers.get_owners(self.options)
+        self.blacklist = helpers.get_blacklist(self.options)
+
         # set managers
         self.inventory_manager = InventoryManager(self)
         self.pricing_manager = PricingManager(self)
@@ -109,9 +116,7 @@ class Express(steam.Client):
         if name == "trademanager" and not self.options.offers.cancel_sent:
             return False
 
-        return not (
-            name == "arbitragemanager" and not self.options.arbitrage.look_for_deals
-        )
+        return not (name == "arbitragemanager" and not self.options.arbitrage.look_for_deals)
 
     def append_additional_managers(self) -> None:
         if self.options.backpack_tf.enable:
@@ -141,7 +146,7 @@ class Express(steam.Client):
             await asyncio.sleep(1)
 
     async def on_ready(self) -> None:
-        logger.info(f"Logged into Steam as {self.username}")
+        logger.info("Logged into Steam as %s", self.username)
 
         await self.join_groups()
         await self.setup()
@@ -161,7 +166,7 @@ class Express(steam.Client):
 
         await self.bot_is_ready_and_prices_updated()
         msg = message.content.lower()
-        logger.info(f"{message.author.name} sent: {msg}")
+        logger.info("%s sent: %s", message.author.name, msg)
 
         await self.chat_manager.process_message(message, msg)
 
@@ -170,7 +175,7 @@ class Express(steam.Client):
             return
 
         if not self.options.friends.accept_friends:
-            logger.info(f"Ignoring friend invite from {invite.author.name}")
+            logger.info("Ignoring friend invite from %s", invite.author.name)
             return
 
         # accept the friend invite
@@ -188,7 +193,7 @@ class Express(steam.Client):
 
         self.add_offer_data(trade.id, offer_data)
 
-    async def on_trade_update(self, _, trade: steam.TradeOffer) -> None:
+    async def on_trade_update(self, _: Any, trade: steam.TradeOffer) -> None:
         await self.bot_is_ready()
 
         offer_id = str(trade.id)
@@ -208,12 +213,10 @@ class Express(steam.Client):
         self.processed_offers[str(offer_id)] = offer_data
 
     async def join_groups(self) -> None:
-        groups = [103582791463210863, *self.options.general.groups]
+        groups = self.options.general.groups or []
 
-        for i in groups:
-            group = await self.fetch_clan(i)
-
-            if group:
+        for clan_id in [103582791463210863, *groups]:
+            if group := await self.fetch_clan(clan_id):
                 await group.join()
 
     def start(

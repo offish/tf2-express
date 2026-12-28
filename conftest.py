@@ -1,3 +1,6 @@
+# Copyright (c) 2026 offish
+
+from collections.abc import AsyncGenerator
 from typing import Any
 
 import pytest
@@ -5,7 +8,6 @@ from aiohttp import ClientSession
 
 from express.options import Options
 from express.utils import get_config, get_options, read_json_file
-from tests.mock.express import Express
 
 INVENTORY_ITEM = read_json_file("./tests/jsons/inventory_item.json")
 RECEIPT_ITEM = read_json_file("./tests/jsons/receipt_item.json")
@@ -37,12 +39,12 @@ def options() -> Options:
     return bot_options
 
 
-@pytest.fixture
-def client() -> Express:
-    return express
+# @pytest.fixture
+# def client() -> Express:
+#     return express
 
 
 @pytest.fixture
-async def aiohttp_session():
+async def aiohttp_session() -> AsyncGenerator[ClientSession, Any, None]:
     async with ClientSession() as session:
         yield session

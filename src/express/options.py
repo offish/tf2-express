@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from typing import Any
 
-from express.exceptions import MissingAPIKey, MissingBackpackTFToken, OptionsError
-from express.helpers import get_and_read_json_file
+from express.exceptions import APIKeyError, BackpackTFTokenError, OptionsError
+from express.utils import get_and_read_json_file
 
 
 @dataclass
@@ -106,11 +106,7 @@ def get_option(data: dict, option: Any) -> Any | None:
 
         correct_type = annotations[key]
 
-        if (
-            name != "Options"
-            and correct_type != list[str]
-            and type(value) is not correct_type
-        ):
+        if name != "Options" and correct_type != list[str] and type(value) is not correct_type:
             msg = f'Option "{key}" in {name} is not a {correct_type}'
             raise OptionsError(msg)
 
@@ -137,9 +133,8 @@ def get_options(username: str) -> Options:
         "arbitrage": ArbitrageOptions,
     }
 
-    for key in pairs:
-        value = options.get(key, {})
-        options_dict[key] = get_option(value, pairs[key])
+    for key, value in pairs.items():
+        options_dict[key] = get_option(value or {}, value)
 
     return Options(username=username, messages=Messages(**messages), **options_dict)
 
@@ -147,11 +142,11 @@ def get_options(username: str) -> Options:
 def check_options(options: Options) -> None:
     if options.backpack_tf.enable and not options.backpack_tf.access_token:
         msg = "Backpack.TF Access Token is required for listing"
-        raise MissingBackpackTFToken(msg)
+        raise BackpackTFTokenError(msg)
 
     if options.backpack_tf.check_bans and not options.backpack_tf.api_key:
         msg = "Backpack.TF API key is needed for ban checks"
-        raise MissingAPIKey(msg)
+        raise APIKeyError(msg)
 
     if options.discord.enable and not options.discord.owner_ids:
         msg = "Discord Bot must have at least 1 owner"
@@ -167,7 +162,7 @@ def check_options(options: Options) -> None:
 
     if options.arbitrage.enable and not options.arbitrage.stn_api_key:
         msg = "STN.tf API key is needed for arbitrage"
-        raise MissingAPIKey(msg)
+        raise APIKeyError(msg)
 
     if options.copy_trade.enable and not options.copy_trade.steam_id:
         msg = "A Steam ID is required to copy trade"

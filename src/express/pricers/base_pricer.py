@@ -5,8 +5,10 @@ from typing import Any
 
 from aiohttp import ClientSession
 
+from express.types import SKU, PriceDict, PriceDictWithSKU
 
-class PriceProvider:
+
+class BasePricer:
     def __init__(
         self,
         session: ClientSession,
@@ -30,7 +32,7 @@ class PriceProvider:
         self.session = session
         self.callback = callback
 
-    async def get_price(self, sku: str) -> dict:
+    async def get_price(self, sku: SKU) -> PriceDictWithSKU:
         """Has to return a dict with the following format:
 
         .. code-block:: json
@@ -48,7 +50,7 @@ class PriceProvider:
         """
         raise NotImplementedError
 
-    async def get_multiple_prices(self, skus: list[str]) -> dict:
+    async def get_multiple_prices(self, skus: list[SKU]) -> dict[SKU, PriceDict]:
         """Has to return a list of dicts with the following format:
 
         .. code-block:: json

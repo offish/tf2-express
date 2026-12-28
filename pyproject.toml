@@ -4,18 +4,14 @@ description = "Automated TF2 Trading Bot with GUI and Dynamic Pricing"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
+dynamic = ["version"]
 authors = [
-    { name = "offish" },
+    {
+        name = "offish",
+        email = "overutilization@gmail.com",
+    },
 ]
 keywords = ["tf2", "tf2-trade-bot", "steam"]
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
-]
-
-dynamic = ["version"]
-
 dependencies = [
     "tf2-sku>=2.1.0",
     "tf2-data>=1.1.1",
@@ -36,6 +32,7 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-asyncio",
+    "pytest-cov",
     "ruff",
 ]
 
@@ -47,3 +44,11 @@ Issues = "https://github.com/offish/tf2-express/issues"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+addopts = [
+    "--cov=tf2-express",
+    "--cov-report=term-missing",
+    "--cov-config=pyproject.toml",
+]
+
+[tool.coverage.run]
+omit = ["tests/*"]

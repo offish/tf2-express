@@ -1,8 +1,8 @@
 # Copyright (c) 2026 offish
 
 import pytest
-
 from express.databases.database_providers import get_database_provider
+
 from express.exceptions import SKUNotFound
 
 database = get_database_provider("mongodb", "express")

@@ -4,12 +4,12 @@ import asyncio
 
 from steam import TradeOffer
 
-from express.exceptions import NoArbitrageModuleFound
+from express.exceptions import NoModuleFoundError
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
 
 try:
-    from express.ext.arbitrage import Arbitrage
+    from ext.arbitrage import Arbitrage
 except ImportError:
     Arbitrage = None
 
@@ -18,12 +18,9 @@ logger = get_logger()
 
 class ArbitrageManager(BaseManager):
     async def setup(self) -> None:
-        if not self.options.arbitrage.enable:
-            return
-
         if Arbitrage is None:
             msg = "Arbitrage logic is not public"
-            raise NoArbitrageModuleFound(msg)
+            raise NoModuleFoundError(msg)
 
         self.arbitrage = Arbitrage(self)
         await self.arbitrage.setup()

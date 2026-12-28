@@ -1,17 +1,19 @@
 # Copyright (c) 2026 offish
 
-import logging
 import time
 from os import getenv
 
 from pymongo import DESCENDING, MongoClient
 from tf2_utils import is_metal
 
-from ..exceptions import SKUNotFound
-from .database_provider import DatabaseProvider
+from express.databases.base_database import BaseDatabase
+from express.exceptions import SKUNotFoundError
+from express.logger import get_logger
+
+logger = get_logger()
 
 
-class MongoDB(DatabaseProvider):
+class MongoDB(BaseDatabase):
     def __init__(self, username: str) -> None:
         host = getenv("MONGO_HOST", "localhost")
         client = MongoClient(host, 27017)
@@ -31,7 +33,7 @@ class MongoDB(DatabaseProvider):
 
     def insert_trade(self, data: dict) -> None:
         self.trades.insert_one(data)
-        logging.info("Offer was added to the database")
+        logger.info("Offer was added to the database")
 
     def get_trades_sorted(self) -> list[dict]:
         return list(self.trades.find().sort("timestamp", DESCENDING))
@@ -39,7 +41,7 @@ class MongoDB(DatabaseProvider):
     def replace_item(self, data: dict) -> None:
         sku = data["sku"]
 
-        logging.debug(f"Updating {sku} with {data=}")
+        logger.debug(f"Updating {sku} with {data=}")
         self.items.replace_one({"sku": sku}, data)
 
     def add_item(
@@ -55,19 +57,19 @@ class MongoDB(DatabaseProvider):
         sell: dict | None = None,
     ) -> None:
         if is_metal(sku):
-            logging.warning(f"Cannot add metal {sku} to database")
+            logger.warning(f"Cannot add metal {sku} to database")
             return
 
         if sku in self.get_skus():
-            logging.warning(f"{sku} already exists in database")
+            logger.warning(f"{sku} already exists in database")
             return
 
         if in_stock < 0:
-            logging.warning(f"{in_stock} cannot be less than zero")
+            logger.warning(f"{in_stock} cannot be less than zero")
             return
 
         if max_stock == 0:
-            logging.warning(f"{max_stock} cannot be zero")
+            logger.warning(f"{max_stock} cannot be zero")
             return
 
         document = {
@@ -83,7 +85,7 @@ class MongoDB(DatabaseProvider):
         }
 
         self.items.insert_one(document)
-        logging.info(f"Added {sku} to database")
+        logger.info(f"Added {sku} to database")
 
     def update_price(
         self,
@@ -97,7 +99,7 @@ class MongoDB(DatabaseProvider):
 
         if not data:
             msg = f"{sku} does not exist in database!"
-            raise SKUNotFound(msg)
+            raise SKUNotFoundError(msg)
 
         autoprice = data["autoprice"]
         max_stock = data["max_stock"]
@@ -115,23 +117,11 @@ class MongoDB(DatabaseProvider):
         data["updated"] = time.time()
 
         self.items.replace_one({"sku": sku}, data)
-        logging.info(f"Updated price for {sku}")
+        logger.info(f"Updated price for {sku}")
 
     def delete_all_items(self) -> None:
         self.items.delete_many({})
 
     def delete_item(self, sku: str) -> None:
         self.items.delete_one({"sku": sku})
-        logging.info(f"Removed {sku} from the database")
-
-    def insert_arbitrage(self, data: dict) -> None:
-        self.arbitrage.insert_one(data)
-
-    def update_arbitrage(self, sku: str, data: dict) -> None:
-        self.arbitrage.replace_one({"sku": sku}, data)
-
-    def delete_arbitrage(self, sku: str) -> None:
-        self.arbitrage.delete_one({"sku": sku})
-
-    def get_arbitrages(self) -> list[dict]:
-        return list(self.arbitrage.find())
+        logger.info(f"Removed {sku} from the database")

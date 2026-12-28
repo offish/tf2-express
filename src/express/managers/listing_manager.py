@@ -69,9 +69,7 @@ class ListingManager(BaseManager):
 
     def set_listing(self, listing: Listing, construct: ListingConstruct) -> None:
         listing_key = get_listing_key(construct.intent, construct.sku)
-        listing_data = (
-            asdict(listing) | construct.listing | construct.listings_variables
-        )
+        listing_data = asdict(listing) | construct.listing | construct.listings_variables
 
         if construct.asset_id > 0:
             listing_data["asset_id"] = construct.asset_id
@@ -138,8 +136,7 @@ class ListingManager(BaseManager):
             asset_id = str(asset_id)
 
         return any(
-            item["assetid"] == asset_id
-            for item in self.inventory_manager.get_our_inventory()
+            item["assetid"] == asset_id for item in self.inventory_manager.get_our_inventory()
         )
 
     async def _update_listing(self, listing: dict) -> None:

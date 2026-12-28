@@ -35,3 +35,7 @@ class NoModuleFoundError(ExpressError):
 
 class OptionsError(ExpressError):
     pass
+
+
+class ConfigError(ExpressError):
+    pass

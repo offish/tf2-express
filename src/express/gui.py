@@ -11,9 +11,11 @@ from tf2_data import COLORS
 from tf2_utils import Item, is_metal, is_sku, to_refined
 from tf2_utils.instances import schema
 
-from express.databases.database_providers import get_database_provider
+from express import helpers
+from express.config import get_config
+from express.databases import get_database_provider
 from express.options import get_options
-from express.utils import get_config, get_versions, sku_to_item_data
+from express.utils import TIMEZONE, get_versions
 
 
 class Panel:
@@ -45,7 +47,7 @@ class Panel:
         if not is_sku(sku):
             sku = schema.name_to_sku(item)
 
-        item_data = sku_to_item_data(sku)
+        item_data = helpers.sku_to_item_data(sku)
 
         if sku in skus:
             return None
@@ -66,10 +68,10 @@ class Panel:
 
             self.database.add_item(**item_data)
 
-    def render(self, page: str, **kwargs) -> str:
+    def render(self, page: str, **kwargs: Any) -> str:
         return render_template(
             f"{page}.html",
-            current_year=datetime.now().year,
+            current_year=datetime.now(TIMEZONE).year,
             **kwargs,
         )
 

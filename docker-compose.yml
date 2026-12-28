@@ -1,13 +1,4 @@
 services:
-  lock-generator:
-    image: python:3.12-slim
-    volumes:
-      - .:/app/
-    working_dir: /app
-    command: >
-      /bin/sh -c "pip install -r requirements.txt &&
-                  pip freeze > requirements.lock.txt"
-
   mongodb:
     image: mongo:latest
     container_name: mongodb

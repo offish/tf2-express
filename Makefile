@@ -22,6 +22,3 @@ gui:
 
 test:
 	docker-compose run --rm tf2-express pytest
-
-freeze:
-	docker-compose run --rm lock-generator

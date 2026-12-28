@@ -7,7 +7,7 @@
 [![Code style](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-Automated TF2 trading bot with automatic pricing and GUI support, built with Python. Prices are by default provided by [PriceDB.io](https://pricedb.io).
+Automated TF2 trading bot with GUI and dynamic pricing, built with Python. Prices are by default provided by [PriceDB.io](https://pricedb.io).
 
 ## Donate
 - BTC: `bc1q9gmh5x2g9s0pw3282a5ypr6ms8qvuxh3fd7afh`
@@ -17,22 +17,20 @@ Automated TF2 trading bot with automatic pricing and GUI support, built with Pyt
 * GUI for adding/changing items, prices and `max_stock` + browsing trades
 * Add items by name or SKU [[?]](#adding-items)
 * Supports automated price updates from [PriceDB.io](https://pricedb.io)
-* Supports 3rd party pricing providers
-* Creates, modifies and deletes listings on [Backpack.TF](https://backpack.tf)
-* Accepts incoming friend requests
-* Supports buy/sell message commands (`sell_mann_co_supply_crate_key` or `sell_5021_6`)
-* AI specialized chat message for unrecognized commands
+* Lists items on [Backpack.TF](https://backpack.tf)
+* Supports Discord commands and posting of accepted trades 
+* Supports buy/sell message commands (e.g. `sell_ellis_cap`)
 * Sends counter offer when user is trying to take items for free
 * Sends counter offer when values are incorrect
 * Supports Random Craft Hats [[?]](#random-craft-hats)
 * Bank as many items as you want
-* Uses MongoDB for saving items, prices and trades
+* Supports multiple databases: MongoDB, SQLite or local JSON files
 * Supports 3rd party inventory providers [[?]](#3rd-party-inventory-providers)
 * Supports arbitraging items from different trading sites [[?]](#arbitrage)
-* Blacklist certain SteamIDs from trading
 * Checks if trade partner is banned on [Backpack.TF](https://backpack.tf)
+* \+ a lot more
 
-All options are available [here](express/options.py).
+All options are available [here](src/express/options.py).
 
 **Key Dependencies:**
 * [steam.py](https://github.com/gobot1234/steam.py) by [James Hilton-Balfe](https://github.com/gobot1234)
@@ -68,9 +66,10 @@ pip install -e ".[dev]"
 ### Folder Structure
 ```text
 tf2-express/
+├── ext/                        (for extensions such as tf2-arbitrage)
 ├── src/express/
 │   ├── databases/
-│   ├── ext/                    (for extensions such as tf2-arbitrage)
+│   ├── helpers/
 │   ├── managers/
 │   ├── pricers/
 │   └── ...
@@ -81,11 +80,8 @@ tf2-express/
 ├── main.py
 ├── panel.py
 ├── config.example.json
-├── config.json
 ├── messages.example.json
-├── messages.json
 ├── options.example.json
-├── options.json
 ├── 76561114452354762.maFile    (if using maFile)
 ├── manifest.json               (if maFile is encrypted)
 └── ...
@@ -165,15 +161,15 @@ Your options should be structured like the example shown below. Options which ar
 ```
 
 #### General Options
-| Option | Default | Description |
-|--------|---------|-------------|
-|`price_provider`| `"pricedb"` | Pricing provider to use. If you want to use your own custom pricer, read [this](). |
+| Option            | Default     | Description |
+|-------------------|-------------|-------------|
+|`price_provider`   | `"pricedb"` | Pricing provider to use. If you want to use your own custom pricer, read [this](). |
 |`database_provider`| `"mongodb"` | `MongoDB` or `JSON`, JSON will use local JSON files instead of a database. MongoDB is the default when using Docker. |
-|`owners`| `None` | List of SteamID64s of owners. Bot will accept offers from owners regardless of other conditions. |
-|`blacklist`| `None` | List of SteamID64s of blacklisted users. Bot will decline offers from users who are blacklisted, and will not send offers to these users either. |
-|`check_updates`| `True` | Wheter to check for new versions of tf2-express on  on startup or not. |
-|`groups`| `None` | List of group IDs for the bot to join. |
-|`client_options`| `None` | Optional kwargs dictionary for [steam.py](https://github.com/gobot1234/steam.py) client options to override. |
+|`owners`           | `None`      | List of SteamID64s of owners. Bot will accept offers from owners regardless of other conditions. |
+|`blacklist`        | `None`      | List of SteamID64s of blacklisted users. Bot will not interact with blaclisted users. |
+|`check_updates`    | `True`      | Wheter to check for new versions of tf2-express on  on startup or not. |
+|`groups`           | `None`      | List of group IDs for the bot to join. |
+|`client_options`   | `None`      | Optional kwargs dictionary for [steam.py](https://github.com/gobot1234/steam.py) client options to override. |
 
 
 #### BackpackTF Options
@@ -224,9 +220,9 @@ Your options should be structured like the example shown below. Options which ar
 
 
 ### `messages.json`
-| Key | Description |
-|-----|-------------|
-|`send_offer`| Offer message when sending an offer. |
+| Key           | Description |
+|---------------|-------------|
+|`send_offer`   | Offer message when sending an offer. |
 |`counter_offer`| Offer message when counter offering. |
 
 
@@ -284,7 +280,7 @@ Simply open the GUI and add "Random Craft Hat" or `-100;6` to the pricelist. Set
 The bot supports adding items via the GUI by using either item names or SKUs. Example: `Uncraftable Tour of Duty Ticket` or `725;6;uncraftable` would add the same item (`725;6;uncraftable`).
 
 > [!IMPORTANT]
-> Adding by name is sometimes bugged. For items like `Strange Wrench` it would get the SKU `7;6`, this is wrong and applies to other default weapons aswell. The correct SKU would be `197;11`. This issue stems from how defindexes are handled in `tf2-data` and `tf2-utils`. If an added item has the wrong SKU - delete the item and add it again using the SKU and not the item name. To check if a SKU is correct you can go to the GUI, click on the item and open it on [Marketplace.TF](https://marketplace.tf). If the item has 0 previous sales, it is most likely wrong.
+> Adding by name is sometimes bugged. For items like `Strange Wrench` it would get the SKU `7;6`, this is wrong and applies to other default weapons aswell. The correct SKU would be `197;11`. This issue stems from how defindexes are handled in `tf2-data` and `tf2-utils`. If an added item has the wrong SKU - delete the item and add it again using the SKU, not the item name. To check if a SKU is correct you can go to the GUI, click on the item and open it on [Marketplace.TF](https://marketplace.tf). If the item has 0 previous sales, it is most likely wrong.
 
 ### Arbitrage
 "Arbitraging is the process of taking advantage of a price difference between two or more markets". Prior to v3.0.0, this bot supported item arbitrage via [tf2-arbitrage](https://github.com/offish/tf2-arbitrage). This support has since been removed. The bot still supports arbitrage, but the code remain private for the time being, as I gain nothing from open-sourcing it.

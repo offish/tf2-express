@@ -2,9 +2,8 @@
 
 import pytest
 from aiohttp import ClientSession
-from express.pricers.price_providers import get_price_provider
 
-from express.pricers.pricedb import PriceDB
+from express.pricers import PriceDB, get_price_provider
 from express.utils import has_correct_price_format
 
 
@@ -18,7 +17,7 @@ async def test_pricing_provider(aiohttp_session: ClientSession) -> None:
     assert isinstance(provider, PriceDB)
     assert isinstance(get_price_provider("PriceDB", aiohttp_session, callback), PriceDB)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Unknown provider: invalid_provider"):
         get_price_provider("invalid_provider", aiohttp_session, callback)
 
 

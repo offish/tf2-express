@@ -4,6 +4,7 @@ import logging
 import sys
 
 from express.express import Express
+from express.logger import get_logger
 from express.options import check_options, get_options
 from express.utils import (
     ExpressFileFormatter,
@@ -12,6 +13,8 @@ from express.utils import (
     create_and_get_log_file,
     get_config,
 )
+
+logger = get_logger()
 
 log_file = create_and_get_log_file()
 stream_handler = logging.StreamHandler(sys.stdout)
@@ -45,5 +48,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    logging.info("Starting tf2-express...")
+    logger.info("Starting tf2-express...")
     main()
