@@ -2,8 +2,13 @@
 # ruff: noqa: F401
 
 from express.helpers.database import filter_items
-from express.helpers.item import has_buy_and_sell_price
-from express.helpers.sku import get_unique_skus, is_sku_in_inventory, sku_to_item_data
+from express.helpers.item import (
+    get_unique_skus,
+    has_buy_and_sell_price,
+    is_sku_in_inventory,
+    normalize_item_name,
+    sku_to_item_data,
+)
 from express.helpers.trade import (
     is_offer_active,
     is_only_taking_items,

@@ -1,154 +1,65 @@
 # Copyright (c) 2026 offish
 
 import json
-import logging
-import time
 from pathlib import Path
-from typing import Any
-
-from tf2_utils import is_metal
 
 from express.databases.base_database import BaseDatabase
-from express.exceptions import SKUNotFoundError
+from express.types import SKU, DatabaseItemData
+from express.utils import PROJECT_DIRECTORY
 
 
 class JSON(BaseDatabase):
-    def __init__(self, username: str) -> None:
-        self.name = username
-
-        self.data_dir = Path(__file__).parent.parent.parent / "files" / username
+    def setup(self) -> None:
+        self.data_dir = PROJECT_DIRECTORY / "files" / self.username
         self.data_dir.mkdir(parents=True, exist_ok=True)
 
-        self.trades_file = self.data_dir / "trades.json"
         self.items_file = self.data_dir / "items.json"
-        self.arbitrage_file = self.data_dir / "arbitrage.json"
+        self.trades_file = self.data_dir / "trades.json"
 
+        self._init_file(self.items_file, {})
         self._init_file(self.trades_file, [])
-        self._init_file(self.items_file, [])
-        self._init_file(self.arbitrage_file, [])
 
         # bot needs key price to work
-        if not self.get_item("5021;6"):
-            self._add_key_for_first_time()
+        if self.get_item("5021;6") is None:
+            self._add_mann_co_supply_crate_key()
 
-    def _init_file(self, filepath: Path, default_data: Any) -> None:
-        if not filepath.exists():
-            self._write_json(filepath, default_data)
+    def _init_file(self, path: Path, default_data: dict | list) -> None:
+        if not path.exists():
+            self._write_json(path, default_data)
 
-    def _read_json(self, filepath: Path) -> Any:
-        try:
-            with open(filepath, encoding="utf-8") as f:
-                return json.load(f)
-        except (json.JSONDecodeError, FileNotFoundError):
-            return []
+    def _read_json(self, path: Path) -> dict | list:
+        content = path.read_text(encoding="utf-8")
+        return json.loads(content)
 
-    def _write_json(self, filepath: Path, data: Any) -> None:
-        with open(filepath, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=4, ensure_ascii=False)
+    def _write_json(self, path: Path, data: dict | list) -> None:
+        dump = json.dumps(data, indent=2, ensure_ascii=False)
+        path.write_text(dump, encoding="utf-8")
 
-    def insert_trade(self, data: dict) -> None:
+    def _insert_or_replace_item(self, item: DatabaseItemData) -> None:
+        items = self._read_json(self.items_file)
+        items[item["sku"]] = item
+
+        self._write_json(self.items_file, items)
+
+    def _delete_item(self, sku: SKU) -> None:
+        items = self.get_items()
+
+        if sku in items:
+            del items[sku]
+
+        self._write_json(self.items_file, items)
+
+    def _delete_all_items(self) -> None:
+        self._write_json(self.items_file, {})
+
+    def _get_items(self) -> list[DatabaseItemData]:
+        data = self._read_json(self.items_file)
+        return [item for _, item in data.items()]
+
+    def _insert_trade(self, trade: dict) -> None:
         trades = self._read_json(self.trades_file)
-        trades.append(data)
+        trades.append(trade)
         self._write_json(self.trades_file, trades)
-        logging.info("Offer was added to the database")
 
-    def get_trades_sorted(self):
+    def _get_trades_sorted(self) -> list[dict]:
         return self._read_json(self.trades_file)
-
-    def get_items(self) -> list[dict]:
-        return self._read_json(self.items_file)
-
-    def replace_item(self, data: dict) -> None:
-        sku = data["sku"]
-
-        logging.debug(f"Updating {sku} with {data=}")
-        items = self.get_items()
-
-        for i, item in enumerate(items):
-            if item["sku"] == sku:
-                items[i] = data
-                break
-
-        self._write_json(self.items_file, items)
-
-    def add_item(
-        self,
-        sku: str,
-        color: str,
-        image: str,
-        name: str,
-        autoprice: bool = True,
-        in_stock: int = 0,
-        max_stock: int = -1,
-        buy: dict | None = None,
-        sell: dict | None = None,
-    ) -> None:
-        if sell is None:
-            sell = {}
-        if buy is None:
-            buy = {}
-        if is_metal(sku):
-            logging.warning(f"Cannot add metal {sku} to database")
-            return
-
-        if sku in self.get_skus():
-            logging.warning(f"{sku} already exists in database")
-            return
-
-        document = {
-            "sku": sku,
-            "name": name,
-            "buy": buy,
-            "sell": sell,
-            "autoprice": autoprice,
-            "in_stock": in_stock,
-            "max_stock": max_stock,
-            "color": color,
-            "image": image,
-        }
-
-        items = self.get_items()
-        items.append(document)
-        self._write_json(self.items_file, items)
-        logging.info(f"Added {sku} to database")
-
-    def update_price(
-        self,
-        sku: str,
-        buy: dict,
-        sell: dict,
-        override_autoprice: bool | None = None,
-        override_max_stock: int | None = None,
-    ) -> None:
-        data = self.get_item(sku)
-
-        if not data:
-            msg = f"{sku} does not exist in database!"
-            raise SKUNotFoundError(msg)
-
-        autoprice = data["autoprice"]
-        max_stock = data["max_stock"]
-
-        if override_autoprice is not None:
-            autoprice = override_autoprice
-
-        if override_max_stock is not None:
-            max_stock = override_max_stock
-
-        data["buy"] = buy
-        data["sell"] = sell
-        data["autoprice"] = autoprice
-        data["max_stock"] = max_stock
-        data["updated"] = time.time()
-
-        self.replace_item(data)
-        logging.info(f"Updated price for {sku}")
-
-    def delete_all_items(self) -> None:
-        self._write_json(self.items_file, [])
-
-    def delete_item(self, sku: str) -> None:
-        items = self.get_items()
-        items = [item for item in items if item["sku"] != sku]
-        self._write_json(self.items_file, items)
-        logging.info(f"Removed {sku} from the database")

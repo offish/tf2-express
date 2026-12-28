@@ -1,8 +1,24 @@
 # Copyright (c) 2026 offish
 
-from steampie import Item
+import re
 
-from express.types import PricedItem
+from steampie import Item as BaseItem
+from tf2_utils import sku_to_color
+from tf2_utils.instances import schema
+
+from express.types import SKU, ItemData, PricedItem
+
+
+def filter_skus(item_list: list[ItemData]) -> list[SKU]:
+    return [item["sku"] for item in item_list]
+
+
+def get_unique_skus(skus: list[SKU]) -> list[SKU]:
+    return list(set(skus))
+
+
+def is_sku_in_inventory(sku: SKU, inventory: list[ItemData]) -> bool:
+    return any(item["sku"] == sku for item in inventory)
 
 
 def has_buy_and_sell_price(data: PricedItem) -> bool:
@@ -45,5 +61,19 @@ def has_invalid_price_format(data: PricedItem) -> bool:
     return not has_correct_price_format(data)
 
 
-def is_same_item(a: Item, b: Item) -> bool:
+def is_same_item(a: BaseItem, b: BaseItem) -> bool:
     return str(a["instanceid"]) == str(b["instanceid"]) and str(a["classid"]) == str(b["classid"])
+
+
+def normalize_item_name(name: str) -> str:
+    name = name.lower()
+    name = re.sub(r"[^\w\s]", "", name)
+    return re.sub(r"\s+", "_", name)
+
+
+def sku_to_item_data(sku: SKU) -> dict[str, str]:
+    name = schema.sku_to_name(sku)
+    color = sku_to_color(sku)
+    image = schema.sku_to_image_url(sku)
+
+    return {"sku": sku, "name": name, "image": image, "color": color}

@@ -8,7 +8,11 @@ from steampie import Item as BaseItem
 
 type SKU = str
 type Intent = Literal["buy", "sell"]
-type ValueDict = dict[Literal["metal", "keys"], int | float]
+
+
+class ValueDict(TypedDict):
+    keys: int
+    metal: int
 
 
 class ItemData(BaseItem):
@@ -60,7 +64,7 @@ class ListingData(TypedDict):
 @dataclass
 class Price:
     keys: int
-    metal: float
+    metal: int
 
 
 @dataclass

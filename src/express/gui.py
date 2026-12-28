@@ -75,7 +75,7 @@ class Panel:
             **kwargs,
         )
 
-    def get_overview(self) -> str:
+    def get_dashboard(self) -> str:
         return self.render("home", name=self.username, **get_versions())
 
     def get_trades(self, request: Request) -> str:
@@ -161,8 +161,8 @@ class Panel:
             sku=sku,
             buy=buy_price,
             sell=sell_price,
-            override_autoprice=autoprice,
-            override_max_stock=int(max_stock),
+            autoprice=autoprice,
+            max_stock=int(max_stock),
         )
 
     def get_filtered_inventory(self) -> dict:

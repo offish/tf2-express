@@ -23,6 +23,7 @@ class ChatManager(BaseManager):
 
         if item:
             return item["sku"]
+
         return None
 
     async def handle_buy_sell_command(self, message: Message, msg: str) -> None:

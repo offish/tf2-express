@@ -9,68 +9,58 @@ panel = Panel()
 
 
 @app.route("/")
-def overview():
-    return panel.get_overview()
+def dasboard() -> str:
+    return panel.get_dashboard()
 
 
 @app.route("/items")
-def items():
+def items() -> str:
     return panel.get_items()
 
 
 @app.route("/item/<sku>")
-def item_info(sku: str):
+def item_info(sku: str) -> str:
     return panel.get_item_info(sku)
 
 
 @app.route("/add", methods=["POST"])
-def add():
+def add() -> str:
     panel.add_item(request)
     return redirect("/items")
 
 
 @app.route("/autoprice/<sku>")
-def autoprice(sku: str):
+def autoprice(sku: str) -> str:
     panel.autoprice_item(sku)
     return redirect("/items")
 
 
 @app.route("/edit", methods=["POST"])
-def edit():
+def edit() -> str:
     panel.edit_item(request)
     return redirect("/items")
 
 
 @app.route("/delete/<sku>")
-def delete(sku: str):
+def delete(sku: str) -> str:
     panel.database.delete_item(sku)
     return redirect("/items")
 
 
 @app.route("/trades")
-def trades():
+def trades() -> str:
     return panel.get_trades(request)
 
 
 @app.route("/inventory")
-def get_inventory():
+def get_inventory() -> str:
     return panel.get_inventory()
 
 
 @app.route("/prices/<sku>")
-def get_prices(sku: str):
+def get_prices(sku: str) -> str:
     return panel.get_prices(sku)
 
 
-@app.route("/dump")
-def dump():
-    return panel.get_dump()
-
-
-@app.route("/wishlist")
-def wishlist():
-    return panel.get_wishlist()
-
-
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5010, debug=True)
+    app.run(host="127.0.0.1", port=5010)
