@@ -16,7 +16,7 @@ logger = get_logger()
 
 
 class BaseDatabase:
-    def ___init__(self, username: str) -> None:
+    def __init__(self, username: str) -> None:
         self.username = username
         self.setup()
 
@@ -153,10 +153,10 @@ class BaseDatabase:
     def get_max_stock(self, sku: SKU) -> int:
         return self.get_stock(sku).max_stock
 
-    def update_stock(self, stock: dict) -> None:
-        all_items = self.get_items()
+    def update_stock(self, stock: dict[SKU, int]) -> None:
+        items = self.get_items()
 
-        for item in all_items:
+        for item in items:
             sku = item["sku"]
 
             if sku not in stock:

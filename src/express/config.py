@@ -9,6 +9,7 @@ from steampie import get_mafile_data
 from express.exceptions import ConfigError
 from express.logger import get_logger
 from express.types import ExpressConfig
+from express.utils import PROJECT_DIRECTORY
 
 logger = get_logger()
 
@@ -20,7 +21,7 @@ def read_json_file(filename: str | Path) -> Any:
 
 
 def get_and_read_json_file(file_name: str, must_exist: bool = False) -> dict | None:
-    path = Path(__file__).parent.parent / file_name
+    path = PROJECT_DIRECTORY / file_name
 
     if not path.exists() and not must_exist:
         logger.info("%s does not exist, using default...", file_name)
@@ -34,9 +35,7 @@ def get_and_read_json_file(file_name: str, must_exist: bool = False) -> dict | N
 
 
 def get_mafile() -> Path | None:
-    path = Path(__file__).parent.parent
-
-    for file in path.iterdir():
+    for file in PROJECT_DIRECTORY.iterdir():
         if file.suffix == ".maFile":
             logger.debug("Found maFile: %s", file.name)
             return file
@@ -54,8 +53,9 @@ def raise_invalid_config(config: dict) -> None:
 
 def get_config() -> ExpressConfig:
     config = get_and_read_json_file("config.json", must_exist=True)
+    password = config.get("password")
 
-    if not config.get("password"):
+    if not password:
         msg = "Password is not set in config!"
         raise ConfigError(msg)
 
@@ -78,7 +78,7 @@ def get_config() -> ExpressConfig:
 
     return {
         "username": username,
-        "password": config["password"],
+        "password": password,
         "identity_secret": identity_secret,
         "shared_secret": shared_secret,
     }

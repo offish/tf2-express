@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import aiohttp
 import backpack_tf
 import steam
 import steampie
@@ -19,14 +20,21 @@ from express.logger import get_logger
 logger = get_logger()
 
 TIMEZONE = datetime.now().astimezone().tzinfo
-PROJECT_DIRECTORY = Path(__file__).parent.parent
+PROJECT_DIRECTORY = Path(__file__).parent.parent.parent
 
 
-def get_version(user: str, repository: str, path: str, branch: str = "master") -> str:
-    url = f"https://raw.githubusercontent.com/{user}/{repository}/{branch}/{path}/__init__.py"
+async def get_version(
+    session: aiohttp.ClientSession,
+    user: str,
+    repository: str,
+    path: str,
+    branch: str = "master",
+) -> str:
+    url = f"https://raw.githubusercontent.com/{user}/{repository}/{branch}/src/{path}/__init__.py"
 
-    r = requests.get(url)
-    data = r.text
+    async with session.get(url) as resp:
+        resp.raise_for_status()
+        data = await resp.text()
 
     version_index = data.index("__version__")
     start_quotation_mark = data.index('"', version_index) + 1
@@ -35,7 +43,7 @@ def get_version(user: str, repository: str, path: str, branch: str = "master") -
     return data[start_quotation_mark:end_quotation_mark]
 
 
-def get_versions() -> dict[str, str]:
+def get_local_versions() -> dict[str, str]:
     return {
         "tf2_express_version": express.__version__,
         "tf2_data_version": tf2_data.__version__,
@@ -47,47 +55,51 @@ def get_versions() -> dict[str, str]:
     }
 
 
-def get_newest_versions() -> dict[str, str]:
-    return {
-        "tf2_express_version": get_version("offish", "tf2-express", "express"),
-        "tf2_data_version": get_version("offish", "tf2-data", "src/tf2_data"),
-        "tf2_sku_version": get_version("offish", "tf2-sku", "src/tf2_sku"),
-        "tf2_utils_version": get_version("offish", "tf2-utils", "src/tf2_utils"),
-        "backpack_tf_version": get_version("offish", "backpack-tf", "src/backpack_tf"),
-        "steampie_version": get_version("offish", "steampie", "src/steampie"),
+async def get_current_versions() -> dict[str, str]:
+    session = aiohttp.ClientSession()
+    versions = {
+        # "tf2_express_version": await get_version(session, "offish", "tf2-express", "express"),
+        "tf2_data_version": await get_version(session, "offish", "tf2-data", "tf2_data"),
+        "tf2_sku_version": await get_version(session, "offish", "tf2-sku", "tf2_sku"),
+        "tf2_utils_version": await get_version(session, "offish", "tf2-utils", "tf2_utils"),
+        "backpack_tf_version": await get_version(session, "offish", "backpack-tf", "backpack_tf"),
+        "steampie_version": await get_version(session, "offish", "steampie", "steampie"),
     }
+    await session.close()
+    return versions
 
 
-def check_new_version() -> None:
+async def check_new_versions() -> None:
     logger.info("Checking for updates...")
 
-    current_versions = get_versions()
-    newest_versions = get_newest_versions()
+    local_versions = get_local_versions()
+    current_versions = await get_current_versions()
     is_outdated = False
 
-    for key in current_versions:
-        if key not in newest_versions:
+    for key in local_versions:
+        if key not in current_versions:
             continue
 
-        current_version = current_versions[key]
-        new_version = newest_versions[key]
+        current_version = local_versions[key]
+        new_version = current_versions[key]
 
         if current_version != new_version:
             is_outdated = True
             name = key.replace("_version", "").replace("_", "-")
 
             logger.warning("%s has a new version. You should probably upgrade.", name)
-            logger.warning("v%s is available (v%s)", new_version, current_version)
+            logger.warning("v%s is available (current: v%s)", new_version, current_version)
 
     if not is_outdated:
         logger.info("All packages are up to date!")
 
 
 def create_and_get_log_file() -> Path:
-    current_date = datetime.now(tz=TIMEZONE).today().strftime("%Y-%m-%d")
+    current_date = datetime.now(TIMEZONE).today().strftime("%Y-%m-%d")
     file_path = PROJECT_DIRECTORY / f"logs/express-{current_date}.log"
 
     if not file_path.exists():
+        file_path.parent.mkdir(exist_ok=True)
         file_path.touch()
 
     return file_path

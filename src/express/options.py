@@ -1,4 +1,4 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 from dataclasses import dataclass
 from typing import Any
@@ -10,7 +10,7 @@ from express.utils import get_and_read_json_file
 @dataclass
 class GeneralOptions:
     price_provider: str = "pricedb"
-    database_provider: str = "mongodb"
+    database_provider: str = "sqlite"
     check_updates: bool = True
     groups: list[int] | None = None
     owners: list[str] | None = None  # list of owner steam id64
@@ -68,20 +68,6 @@ class DiscordOptions:
 
 
 @dataclass
-class ArbitrageOptions:
-    enable: bool = False
-    minimum_profit: float = 0.11
-    stn_api_key: str = ""
-    look_for_deals: bool = False
-
-
-@dataclass
-class CopyTradeOptions:
-    enable: bool = False
-    steam_id: str = ""  # steam id to copy trade
-
-
-@dataclass
 class Options:
     username: str
     general: GeneralOptions
@@ -91,36 +77,39 @@ class Options:
     offers: OffersOptions
     discord: DiscordOptions
     friends: FriendsOptions
-    arbitrage: ArbitrageOptions
-    copy_trade: CopyTradeOptions
 
 
-def get_option(data: dict, option: Any) -> Any | None:
-    annotations = option.__annotations__
-    name = option.__name__
+def get_option(options: dict, cls: Any) -> Any | None:
+    annotations = cls.__annotations__
+    name = cls.__name__
 
-    for key, value in data.items():
+    for key, value in options.items():
         if key not in annotations:
             msg = f'Option "{key}" does not exist in {name}'
             raise OptionsError(msg)
 
+        current_type = str(type(value))
         correct_type = annotations[key]
+        is_list = "list" in str(current_type)
 
-        if name != "Options" and correct_type != list[str] and type(value) is not correct_type:
+        if isinstance(value, list) and is_list:
+            continue
+
+        if "list" in str(correct_type) or is_list or not isinstance(value, correct_type):
             msg = f'Option "{key}" in {name} is not a {correct_type}'
             raise OptionsError(msg)
 
-    if name == "Options":
-        return None
+    return cls(**options)
 
-    return option(**data)
+
+def has_valid_options(options: dict, pairs: dict[str, Any]) -> tuple[bool, list[str]]:
+    errors = [f'Option "{option}" does not exist' for option in options if option not in pairs]
+    return len(errors) == 0, errors
 
 
 def get_options(username: str) -> Options:
     options = get_and_read_json_file("options.json", must_exist=False)
     messages = get_and_read_json_file("messages.json", must_exist=False)
-    get_option(options, Options)
-
     options_dict = {}
     pairs = {
         "general": GeneralOptions,
@@ -129,12 +118,15 @@ def get_options(username: str) -> Options:
         "inventory": InventoryOptions,
         "friends": FriendsOptions,
         "discord": DiscordOptions,
-        "copy_trade": CopyTradeOptions,
-        "arbitrage": ArbitrageOptions,
     }
+    valid_options, errors = has_valid_options(options, pairs)
+
+    if not valid_options:
+        msg = ", ".join(errors)
+        raise OptionsError(msg)
 
     for key, value in pairs.items():
-        options_dict[key] = get_option(value or {}, value)
+        options_dict[key] = get_option(options.get(key, {}), value)
 
     return Options(username=username, messages=Messages(**messages), **options_dict)
 
@@ -158,12 +150,4 @@ def check_options(options: Options) -> None:
 
     if options.discord.enable and not options.discord.channel_id:
         msg = "Discord Channel ID is required"
-        raise OptionsError(msg)
-
-    if options.arbitrage.enable and not options.arbitrage.stn_api_key:
-        msg = "STN.tf API key is needed for arbitrage"
-        raise APIKeyError(msg)
-
-    if options.copy_trade.enable and not options.copy_trade.steam_id:
-        msg = "A Steam ID is required to copy trade"
         raise OptionsError(msg)

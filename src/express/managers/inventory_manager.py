@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from aiohttp import ClientResponseError, ClientSession, ContentTypeError
+from aiohttp import ClientResponseError, ContentTypeError
 from tf2_utils import InvalidInventory, map_inventory
 from tf2_utils.providers.providers import PROVIDERS, SteamCommunity
 
@@ -22,7 +22,6 @@ class InventoryManager(BaseManager):
 
         self._our_inventory: list[dict] = []
         self._their_inventory: list[dict] = []
-        self._session = ClientSession()
 
         # default to steamcommunity
         self.provider = SteamCommunity()
@@ -50,7 +49,7 @@ class InventoryManager(BaseManager):
         headers = self.provider.headers or None
 
         try:
-            async with self._session.get(url, params=params, headers=headers) as resp:
+            async with self.session.get(url, params=params, headers=headers) as resp:
                 resp.raise_for_status()
                 return await resp.json()
         except (ClientResponseError, ContentTypeError) as e:
@@ -81,6 +80,9 @@ class InventoryManager(BaseManager):
     async def fetch_their_inventory(self, steam_id: str) -> list[ItemData]:
         return await self.fetch_inventory(steam_id)
 
+    def get_stock(self) -> dict[SKU, int]:
+        return helpers.get_item_counts(self._our_inventory)
+
     def get_in_stock(self, sku: SKU) -> int:
         stock = self.get_stock()
         return stock.get(sku, 0)
@@ -100,6 +102,3 @@ class InventoryManager(BaseManager):
                 return item
 
         return None
-
-    async def close(self) -> None:
-        await self._session.close()

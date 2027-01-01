@@ -1,9 +1,8 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import asyncio
 from dataclasses import asdict
 
-from aiohttp import ClientSession
 from backpack_tf import AsyncBackpackTF, Listing
 from tf2_utils import (
     get_metal,
@@ -14,17 +13,11 @@ from tf2_utils import (
     to_scrap,
 )
 
+from express import helpers
 from express.exceptions import InvalidListingError
-from express.listing import (
-    ListingConstruct,
-    get_listing_key,
-    get_matching_listing,
-    has_enough_stock,
-    surpasses_max_stock,
-)
+from express.listing import get_listing_key, get_matching_listing
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
-from express.utils import has_buy_and_sell_price, has_correct_price_format
 
 logger = get_logger()
 
@@ -36,7 +29,6 @@ class ListingManager(BaseManager):
         self._has_updated_listings = True
         self._is_ready = False
 
-        self.session = ClientSession()
         self.backpack_tf = AsyncBackpackTF(
             self.session,
             token=self.options.backpack_tf.access_token,
@@ -411,7 +403,6 @@ class ListingManager(BaseManager):
             self._has_updated_listings = True
 
     async def close(self) -> None:
-        await self.session.close()
         await self.backpack_tf.delete_all_listings()
         logger.info("Deleted all listings")
         self._listings.clear()

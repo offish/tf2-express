@@ -1,4 +1,4 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 from typing import TYPE_CHECKING
 
@@ -9,8 +9,11 @@ if TYPE_CHECKING:
 class BaseManager:
     def __init__(self, client: "Express") -> None:
         self.client = client
+        self.session = client.session
         self.options = client.options
         self.database = client.database
+
+        # managers
         self.inventory_manager = client.inventory_manager
         self.listing_manager = client.listing_manager
         self.pricing_manager = client.pricing_manager

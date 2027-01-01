@@ -5,6 +5,7 @@ import atexit
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+import aiohttp
 import steam
 from tf2_utils import to_scrap
 
@@ -42,7 +43,6 @@ class Express(steam.Client):
         self.event_prices_set = asyncio.Event()
 
         # tasks
-        self.task_price_listen = None
         self.task_managers: dict[str, asyncio.Task] = {}
 
         # managers
@@ -63,17 +63,24 @@ class Express(steam.Client):
             **client_options,
         )
 
-        self.database = get_database_provider(
-            options.general.database_provider,
-            options.username,
-        )
+        self.database = get_database_provider(options.general.database_provider, options.username)
 
     async def setup(self) -> None:
-        # option attributes
+        self.setup_attributes()
+        self.setup_managers()
+
+        await self.setup_managers_async()
+        await self.setup_inventory()
+
+        self.event_bot_ready.set()
+        self.start_managers_tasks()
+
+    def setup_attributes(self) -> None:
         self.owners = helpers.get_owners(self.options)
         self.blacklist = helpers.get_blacklist(self.options)
+        self.session = aiohttp.ClientSession()
 
-        # set managers
+    def setup_managers(self) -> None:
         self.inventory_manager = InventoryManager(self)
         self.pricing_manager = PricingManager(self)
         self.trade_manager = TradeManager(self)
@@ -88,41 +95,6 @@ class Express(steam.Client):
             self.api_manager,
         ]
 
-        # add additional managers based on options
-        self.append_additional_managers()
-
-        for manager in self.managers:
-            await manager.setup()
-
-        # delete listings on exit and disconnect from websocket
-        atexit.register(self.cleanup)
-
-        # set inventory
-        await self.inventory_manager.fetch_our_inventory()
-
-        # get inventory stock and update database
-        stock = self.inventory_manager.get_stock()
-        self.database.update_stock(stock)
-
-        # bot is now ready (other events can fire)
-        self.event_bot_ready.set()
-
-        # we dont want to listen for price updates when copy trading
-        if not self.options.copy_trade.enable:
-            self.task_price_listen = asyncio.create_task(self.pricing_manager.provider.listen())
-
-        # start managers
-        for manager in self.managers:
-            if self.should_start_task(manager.name):
-                self.task_managers[manager.name] = asyncio.create_task(manager.run())
-
-    def should_start_task(self, name: str) -> bool:
-        if name == "trademanager" and not self.options.offers.cancel_sent:
-            return False
-
-        return not (name == "arbitragemanager" and not self.options.arbitrage.look_for_deals)
-
-    def append_additional_managers(self) -> None:
         if self.options.backpack_tf.enable:
             self.listing_manager = ListingManager(self)
             self.managers.append(self.listing_manager)
@@ -130,6 +102,29 @@ class Express(steam.Client):
         if self.options.discord.enable:
             self.discord_manager = DiscordManager(self)
             self.managers.append(self.discord_manager)
+
+    async def setup_managers_async(self) -> None:
+        for manager in self.managers:
+            await manager.setup()
+
+        # delete listings on exit and disconnect from websocket
+        atexit.register(self.cleanup)
+
+    async def setup_inventory(self) -> None:
+        await self.inventory_manager.fetch_our_inventory()
+
+        # get inventory stock and update database
+        stock = self.inventory_manager.get_stock()
+        self.database.update_stock(stock)
+
+    def start_managers_tasks(self) -> None:
+        self.task_price_listen = asyncio.create_task(self.pricing_manager.provider.listen())
+
+        for manager in self.managers:
+            if not self.options.offers.cancel_sent and manager.name == "trademanager":
+                continue
+
+            self.task_managers[manager.name] = asyncio.create_task(manager.run())
 
     async def bot_is_ready(self) -> None:
         await self.event_bot_ready.wait()
@@ -168,7 +163,6 @@ class Express(steam.Client):
             logger.info("Ignoring friend invite from %s", invite.author.name)
             return
 
-        # accept the friend invite
         await invite.accept()
 
     async def on_trade(self, trade: steam.TradeOffer) -> None:
@@ -230,6 +224,8 @@ class Express(steam.Client):
     def cleanup(self) -> None:
         for manager in self.managers:
             asyncio.run(manager.close())
+
+        asyncio.run(self.session.close())
 
     @property
     def steam_id(self) -> str:

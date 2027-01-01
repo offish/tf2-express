@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Sequence
 
-from aiohttp import ClientSession
 from tf2_sku import is_key, is_metal
 from tf2_utils import Item, get_metal, get_sku
 
@@ -21,11 +20,10 @@ class PricingManager(BaseManager):
     async def setup(self) -> None:
         self._autopriced_skus: list[str] = []
         self._autopriced_items: list[dict] = []
-        self._session = ClientSession()
 
         self.provider = get_price_provider(
             self.options.general.price_provider,
-            self._session,
+            self.session,
             self._on_price_update,
         )
 
@@ -225,4 +223,3 @@ class PricingManager(BaseManager):
 
     async def close(self) -> None:
         await self.provider.close()
-        await self._session.close()
