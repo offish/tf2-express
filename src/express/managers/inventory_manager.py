@@ -1,9 +1,10 @@
 # Copyright (c) 2026-2027 offish
 
 import asyncio
+from typing import Any
 
-from aiohttp import ClientSession
-from tf2_utils import InvalidInventory, Item, map_inventory
+from aiohttp import ClientResponseError, ClientSession, ContentTypeError
+from tf2_utils import InvalidInventory, map_inventory
 from tf2_utils.providers.providers import PROVIDERS, SteamCommunity
 
 from express import helpers
@@ -44,18 +45,15 @@ class InventoryManager(BaseManager):
         if self.options.backpack_tf.enable:
             self.client.listing_manager.set_inventory_changed()
 
-    async def fetch(self, steam_id: str) -> dict:
+    async def fetch(self, steam_id: str) -> dict[str, Any]:
         url, params = self.provider.get_url_and_params(steam_id, 440, 2)
+        headers = self.provider.headers or None
 
         try:
-            async with self._session.get(
-                url,
-                params=params,
-                headers=self.provider.headers,
-            ) as resp:
+            async with self._session.get(url, params=params, headers=headers) as resp:
                 resp.raise_for_status()
                 return await resp.json()
-        except Exception as e:
+        except (ClientResponseError, ContentTypeError) as e:
             return {"success": False, "error": str(e)}
 
     async def fetch_inventory(self, steam_id: str) -> list[ItemData] | None:
@@ -70,7 +68,7 @@ class InventoryManager(BaseManager):
         logger.warning("Failed to fetch inventory for %s", steam_id)
         return None
 
-    async def fetch_our_inventory(self) -> list[dict]:
+    async def fetch_our_inventory(self) -> list[ItemData]:
         inventory = await self.fetch_inventory(self.client.steam_id)
         assert inventory is not None, "Inventory could not be loaded"
         self._our_inventory = inventory

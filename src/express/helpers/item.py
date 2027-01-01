@@ -5,13 +5,12 @@ from collections.abc import Sequence
 from typing import Any
 
 import steam.trade
-from steam import TradeOffer
 from steampie import Item as BaseItem
 from tf2_sku import is_metal, is_pure
-from tf2_utils import Item, get_metal, sku_to_color
+from tf2_utils import Item, get_metal, get_sku, sku_to_color
 from tf2_utils.instances import schema
 
-from express.types import SKU, Intent, ItemData, PricedItem
+from express.types import SKU, Intent, ItemData, PricedItem, Stock
 
 
 def get_skus(items: Sequence[ItemData]) -> list[SKU]:
@@ -62,13 +61,19 @@ def get_metal_value(items: Sequence[ItemData]) -> int:
     return metal
 
 
-def get_item_counts(items: Sequence[ItemData], count_craft_hats: bool = False) -> dict[str, int]:
+def get_item_counts(
+    items: Sequence[BaseItem | ItemData], count_craft_hats: bool = False
+) -> dict[SKU, int]:
     count = {"-100;6": 0}
 
-    for item in items:
-        sku = item["sku"]
+    for item_data in items:
+        item = Item(item_data)
+        sku = getattr(item_data, "sku", None)
 
-        if count_craft_hats and Item(item).is_craft_hat():
+        if sku is None:
+            sku = get_sku(item_data)
+
+        if count_craft_hats and item.is_craft_hat():
             count["-100;6"] += 1
 
         if sku not in count:
@@ -83,11 +88,15 @@ def has_enough_stock(intent: Intent, in_stock: int) -> bool:
     return in_stock > 0 if intent == "sell" else True
 
 
-def exceeds_max_stock(intent: Intent, in_stock: int, max_stock: int) -> bool:
+def has_max_stock(stock: Stock) -> bool:
+    return stock.max_stock != -1
+
+
+def exceeds_max_stock(intent: Intent, stock: Stock) -> bool:
     if intent == "sell":
         return False
 
-    return max_stock != -1 and in_stock >= max_stock
+    return has_max_stock(stock) and stock.in_stock >= stock.max_stock
 
 
 def has_buy_and_sell_price(data: PricedItem) -> bool:
@@ -181,7 +190,7 @@ def item_object_to_item_data(item: steam.trade.Item) -> dict[str, Any]:
     }
 
 
-def get_offer_items(trade: TradeOffer) -> tuple[list[BaseItem], list[BaseItem]]:
+def get_offer_items(trade: steam.TradeOffer) -> tuple[list[BaseItem], list[BaseItem]]:
     their_items = [item_object_to_item_data(i) for i in trade.receiving]
     our_items = [item_object_to_item_data(i) for i in trade.sending]
     return their_items, our_items

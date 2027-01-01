@@ -12,6 +12,10 @@ from express.utils import TIMEZONE
 logger = get_logger()
 
 
+async def has_trade_hold(user: steam.User, token: str) -> bool:
+    return await user.escrow(token) is not None
+
+
 def is_only_taking_items(their_items_amount: int, our_items_amount: int) -> bool:
     return their_items_amount == 0 and our_items_amount > 0
 

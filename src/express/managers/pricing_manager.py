@@ -1,15 +1,18 @@
 # Copyright (c) 2026-2027 offish
 
 import asyncio
+from collections.abc import Sequence
 
 from aiohttp import ClientSession
+from tf2_sku import is_key, is_metal
+from tf2_utils import Item, get_metal, get_sku
 
 from express import helpers
-from express.exceptions import NoKeyPriceError, PriceFormatError
+from express.exceptions import NoPriceError, PriceFormatError
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
 from express.pricers import get_price_provider
-from express.types import SKU, DatabaseItemData, Intent
+from express.types import SKU, DatabaseItemData, Intent, ItemData
 
 logger = get_logger()
 
@@ -29,17 +32,17 @@ class PricingManager(BaseManager):
     def get_key_prices(self) -> DatabaseItemData:
         return self.database.get_item("5021;6")
 
-    def get_key_scrap_price(self, intent: str) -> int:
+    def get_key_price(self, intent: Intent) -> int:
         price = self.get_key_prices().get(intent)
 
         if "metal" not in price:
-            msg = "Keys need to have a price in the database!"
-            raise NoKeyPriceError(msg)
+            msg = "Mann Co. Supply Crate Key must have a price in the database!"
+            raise NoPriceError(msg)
 
         return price["metal"]
 
     def get_price(self, sku: SKU, intent: Intent) -> int:
-        key_price = self.get_key_scrap_price(intent)
+        key_price = self.get_key_price(intent)
         keys, metal = self.database.get_price(sku, intent)
         return keys * key_price + metal
 
@@ -57,6 +60,61 @@ class PricingManager(BaseManager):
 
         if self.options.backpack_tf.enable and update_listing:
             await self.listing_manager.set_price_changed(sku)
+
+    def get_items_value(self, intent: Intent, items: Sequence[ItemData]) -> int:
+        key_price = self.get_key_price(intent)
+        skus = self.database.get_skus()
+        metal = 0
+
+        for item_data in items:
+            item = Item(item_data)
+
+            if not item.is_tf2():
+                if intent == "sell":
+                    return -1
+
+                # we dont add any price for that item -> skip
+                continue
+
+            price = self._valuate_item(item, intent, key_price, skus)
+
+            # unpriced -> stop as we cant know the total price
+            if price == 0 and intent == "sell":
+                return -1
+
+            metal += price
+
+        return metal
+
+    def _is_craft_hat(self, item: Item | ItemData) -> bool:
+        if not self.options.offers.enable_craft_hats:
+            return False
+
+        if isinstance(item, dict):
+            item = Item(item)
+
+        return item.is_craft_hat()
+
+    def _valuate_item(self, item: Item, intent: Intent, key_price: int, skus: list[SKU]) -> int:
+        sku = get_sku(item)
+        keys, metal = 0, 0
+
+        if is_key(sku):
+            keys = 1
+
+        elif is_metal(sku):
+            metal = get_metal(sku)
+
+        elif sku in skus:
+            keys, metal = self.database.get_price(sku, intent)
+
+        elif self._is_craft_hat(item):
+            keys, metal = self.database.get_price("-100;6", intent)
+
+        value = keys * key_price + metal
+        logger.debug("%s for %s has value %s", intent, sku, value)
+
+        return value
 
     @staticmethod
     def _filter_items(item_list: list[dict]) -> dict:
@@ -92,7 +150,7 @@ class PricingManager(BaseManager):
         prices = await self.provider.get_multiple_prices(skus)
 
         if not prices:
-            logger.warning(f"No price data received for {skus} ({prices})")
+            logger.warning("No price data received for %s (%s)", skus, prices)
             return None
 
         await self._update_prices(prices)
@@ -109,7 +167,7 @@ class PricingManager(BaseManager):
             return
 
         prices = await self.provider.get_multiple_prices(skus)
-        logger.debug(f"Got prices for {len(prices)} out of {len(skus)} items")
+        logger.debug("Got prices for %s out of %s items", len(prices), len(skus))
         # dont notify listing manager, we will create listings after this
         await self._update_prices(prices, update_listing=False)
 

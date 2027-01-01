@@ -176,23 +176,19 @@ class Express(steam.Client):
             return
 
         await self.bot_is_ready()
-        offer_data = await self.trade_manager.process_offer(trade)
-
-        if offer_data is None:
-            return
-
-        self.add_offer_data(trade.id, offer_data)
+        await self.trade_manager.process_offer(trade)
 
     async def on_trade_update(self, _: Any, trade: steam.TradeOffer) -> None:
         await self.event_bot_ready.wait()
+
+        if trade.state == steam.TradeOfferState.Active:
+            return
 
         offer_id = str(trade.id)
         offer_data = self.processed_offers.get(offer_id, {})
 
         await self.trade_manager.process_offer_state(trade, offer_data)
-
-        if offer_id in self.processed_offers:
-            del self.processed_offers[offer_id]
+        self.delete_offer_data(offer_id)
 
     def get_key_price(self, intent: str) -> int:
         item = self.database.get_item("5021;6")
@@ -202,11 +198,11 @@ class Express(steam.Client):
     def add_offer_data(self, offer_id: int | str, offer_data: dict) -> None:
         self.processed_offers[str(offer_id)] = offer_data
 
-    def is_owner(self, steam_id: str | int) -> bool:
-        return str(steam_id) in self.owners
+    def delete_offer_data(self, offer_id: int | str) -> None:
+        offer_id = str(offer_id)
 
-    def is_blacklisted(self, steam_id: str | int) -> bool:
-        return str(steam_id) in self.blacklist
+        if offer_id in self.processed_offers:
+            del self.processed_offers[offer_id]
 
     async def join_groups(self) -> None:
         groups = self.options.general.groups or []
@@ -222,6 +218,7 @@ class Express(steam.Client):
         identity_secret: str,
         shared_secret: str,
     ) -> None:
+        return
         self.run(
             username=username,
             password=password,

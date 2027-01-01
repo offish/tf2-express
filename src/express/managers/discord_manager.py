@@ -1,8 +1,9 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import discord
 from steam import TradeOffer
 
+from express import helpers
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
 
@@ -35,21 +36,19 @@ class DiscordManager(BaseManager, discord.Client):
             return
 
         logger.info("Message from %s: %s", message.author, message.content)
+        # TODO(offish): add discord commands
         await message.channel.send("Invalid command")
 
-    async def send_offer_state_changed(
-        self,
-        trade: TradeOffer,
-        their_items: list[dict],
-        our_items: list[dict],
-    ) -> None:
+    async def send_offer_state(self, trade: TradeOffer) -> None:
+        their_items, our_items = helpers.get_offer_items(trade)
         del their_items, our_items
 
         if not self.channel:
             channel_id = self.options.discord.channel_id
             self.channel = self.get_channel(channel_id)
 
-        message = f"Trade offer {trade.id} changed state to {trade.state}."
+        # TODO(offish): add pretty embeds
+        message = f"Trade offer #{trade.id} changed state to {trade.state.name}."
         await self.channel.send(message)
 
     async def run(self) -> None:

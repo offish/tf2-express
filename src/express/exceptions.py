@@ -21,7 +21,7 @@ class APIKeyError(ExpressError):
     pass
 
 
-class NoKeyPriceError(ExpressError):
+class NoPriceError(ExpressError):
     pass
 
 

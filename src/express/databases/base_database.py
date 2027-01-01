@@ -7,7 +7,7 @@ from tf2_sku import is_metal
 from tf2_utils import get_metal
 
 from express import helpers
-from express.exceptions import SKUNotFoundError
+from express.exceptions import NoPriceError, SKUNotFoundError
 from express.logger import get_logger
 from express.types import SKU, DatabaseItemData, Intent, Stock, ValueDict
 from express.utils import TIMEZONE
@@ -112,7 +112,8 @@ class BaseDatabase:
 
         # item does not exist in db or does not have a price
         if not item or not helpers.has_buy_and_sell_price(item):
-            return 0, 0
+            msg = f"No price found for {sku}"
+            raise NoPriceError(msg)
 
         price = item[intent]
         keys = price.get("keys") or 0
@@ -121,7 +122,7 @@ class BaseDatabase:
         return keys, metal
 
     def get_skus(self) -> list[SKU]:
-        return [item["sku"] for item in self.get_items()]
+        return helpers.get_skus(self.get_items())
 
     def get_autopriced(self) -> list[DatabaseItemData]:
         return [

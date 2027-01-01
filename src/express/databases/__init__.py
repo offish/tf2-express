@@ -1,11 +1,10 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
-from express.databases.json_store import JSON
 from express.databases.mongodb import MongoDB
 from express.databases.sqlite import SQLite
 
-type DatabaseProvider = MongoDB | JSON | SQLite
-DATABASE_PROVIDERS: DatabaseProvider = [MongoDB, JSON, SQLite]
+type DatabaseProvider = MongoDB | SQLite
+DATABASE_PROVIDERS: DatabaseProvider = [MongoDB, SQLite]
 
 
 def get_database_provider(provider: str, username: str) -> DatabaseProvider:

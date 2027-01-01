@@ -2,6 +2,7 @@
 # ruff: noqa: F401
 
 from express.helpers.item import (
+    exceeds_max_stock,
     get_item_counts,
     get_keys_in_inventory,
     get_metal_value,
@@ -11,6 +12,7 @@ from express.helpers.item import (
     get_unique_skus,
     has_buy_and_sell_price,
     has_invalid_price_format,
+    has_max_stock,
     item_object_to_item_data,
     normalize_item_name,
     sku_in_array,
@@ -20,6 +22,7 @@ from express.helpers.trade import (
     accept,
     cancel,
     decline,
+    has_trade_hold,
     is_offer_active,
     is_offer_stale,
     is_only_taking_items,

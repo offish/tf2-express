@@ -1,20 +1,15 @@
 # Copyright (c) 2026-2027 offish
 
 import asyncio
-import time
+from datetime import datetime
 from typing import Any
 
 import steam
 from tf2_utils import (
     CurrencyExchange,
-    Item,
-    get_metal,
-    get_sku,
     get_steam_id_from_trade_url,
     get_token_from_trade_url,
-    is_metal,
     is_pure,
-    refinedify,
     to_refined,
     to_scrap,
 )
@@ -22,178 +17,35 @@ from tf2_utils import (
 from express import helpers
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
-from express.types import SKU, Intent, ItemData, TradeAction, TradeDecision, TradeReason
+from express.types import BaseItem, TradeAction, TradeDecision, TradeReason
+from express.utils import TIMEZONE
 
 logger = get_logger()
 
 
 class TradeManager(BaseManager):
-    def _has_unpriced_items(
-        self, intent: Intent, items: list[ItemData], all_skus: list[SKU]
-    ) -> bool:
-        # valute one item at a time
-        for i in items:
-            item = Item(i)
-            sku = get_sku(item)
+    def is_owner(self, steam_id: str | int) -> bool:
+        return str(steam_id) in self.client.owners
 
-            # appid is not 440, means no pricing for that item
-            if not item.is_tf2():
-                return True
+    def is_blacklisted(self, steam_id: str | int) -> bool:
+        return str(steam_id) in self.client.blacklist
 
-            if item.is_key():
-                keys = 1
+    def _exceeds_max_stock(self, their_items: list[BaseItem]) -> bool:
+        count = helpers.get_item_counts(their_items, self.options.offers.enable_craft_hats)
 
-            elif is_metal(sku):
-                metal = to_refined(get_metal(sku))
+        for sku, amount in count.items():
+            if is_pure(sku) or amount == 0:
+                continue
 
-            # has a specifc price
-            elif sku in all_skus:
-                keys, metal = self.database.get_price(sku, intent)
+            stock = self.database.get_stock(sku)
 
-            elif item.is_craft_hat() and self.options.offers.enable_craft_hats:
-                keys, metal = self.database.get_price("-100;6", intent)
+            if not helpers.has_max_stock(stock):
+                continue
 
-            if keys == 0 and metal == 0.0:
+            if stock.in_stock + amount > stock.max_stock:
                 return True
 
         return False
-
-    def _get_sku(self, item: ItemData) -> SKU:
-        sku = item["sku"]
-
-        # if item does not have a price, but is a craft hat
-        # use the craft hat sku instead
-        if (
-            not self.database.has_price(sku)
-            and Item(item).is_craft_hat()
-            and self.options.offers.enable_craft_hats
-        ):
-            sku = "-100;6"
-
-        return sku
-
-    def _exceeds_max_stock(self, their_items: list[dict]) -> bool:
-        in_offer = {"-100;6": 0}
-
-        for i in their_items:
-            item = Item(i)
-            sku = get_sku(item)
-
-            if item.is_craft_hat() and self.options.offers.enable_craft_hats:
-                in_offer["-100;6"] += 1
-
-            if sku not in in_offer:
-                in_offer[sku] = 1
-                continue
-
-            in_offer[sku] += 1
-
-        for sku, amount in in_offer.items():
-            # no max stock for pure items
-            if is_pure(sku):
-                continue
-
-            if amount == 0:
-                continue
-
-            # stock is updated every time a trade is completed
-            in_stock, max_stock = self.database.get_stock(sku)
-
-            # item does not have max_stock
-            if max_stock == -1:
-                continue
-
-            if in_stock + amount > max_stock:
-                return True
-
-        return False
-
-    def _valuate_items(
-        self,
-        items: list[ItemData],
-        intent: Intent,
-        all_skus: list[SKU],
-    ) -> tuple[int, bool]:
-        has_unpriced = False
-        total = 0
-        key_scrap_price = self.pricing_manager.get_key_scrap_price(intent)
-
-        # valute one item at a time
-        for i in items:
-            item = Item(i)
-            sku = get_sku(item)
-            keys = 0
-            metal = 0.0
-
-            # appid is not 440, means no pricing for that item
-            if not item.is_tf2() and intent == "sell":
-                has_unpriced = True
-                break
-
-            # we dont add any price for that item -> skip
-            if not item.is_tf2() and intent == "buy":
-                continue
-
-            if item.is_key():
-                keys = 1
-
-            elif is_metal(sku):
-                metal = to_refined(get_metal(sku))
-
-            # has a specifc price
-            elif sku in all_skus:
-                keys, metal = self.database.get_price(sku, intent)
-
-            elif item.is_craft_hat() and self.options.offers.enable_craft_hats:
-                keys, metal = self.database.get_price("-100;6", intent)
-
-            value = keys * key_scrap_price + to_scrap(metal)
-
-            # dont need to process rest of offer since we cant know the total price
-            if not value and intent == "sell":
-                has_unpriced = True
-                break
-
-            logger.debug(f"{intent} {sku=} has {value=}")
-            total += value
-
-        # total scrap
-        return total, has_unpriced
-
-    def _item_values_adds_up(
-        self,
-        their_items: list[ItemData],
-        our_items: list[ItemData],
-        intent: str,
-        scrap_value: int | None = None,
-    ) -> tuple[bool, int, int]:
-        logger.debug("checking if values for offer is equal...")
-        their_value = 0
-        our_value = 0
-
-        for item in their_items:
-            scrap_price = 0
-
-            if intent == "buy" and scrap_value:
-                scrap_price = scrap_value
-            else:
-                sku = self._get_sku(item)
-                scrap_price = self.pricing_manager.get_price(sku, "buy")
-
-            their_value += scrap_price
-
-        for item in our_items:
-            scrap_price = 0
-
-            if intent == "sell" and scrap_value:
-                scrap_price = scrap_value
-            else:
-                sku = self._get_sku(item)
-                scrap_price = self.pricing_manager.get_price(sku, "sell")
-
-            our_value += scrap_price
-
-        return (their_value == our_value, their_value, our_value)
 
     async def _get_selected_items(
         self,
@@ -388,10 +240,7 @@ class TradeManager(BaseManager):
         )
 
     async def counter_offer(
-        self,
-        trade: steam.TradeOffer,
-        our_items: list[ItemData],
-        their_items: list[ItemData],
+        self, trade: steam.TradeOffer, our_items: list[BaseItem], their_items: list[BaseItem]
     ) -> None:
         our_non_pure_skus = helpers.get_non_pure_skus(our_items)
         their_non_pure_skus = helpers.get_non_pure_skus(their_items)
@@ -434,105 +283,114 @@ class TradeManager(BaseManager):
         await trade.counter(offer)
         self.client.add_offer_data(offer.id, offer_data)
 
-    async def counter_taking_offer(self, trade: steam.TradeOffer, our_items: list[dict]) -> None:
-        await self.counter_offer(trade, our_items, [])
+    async def _get_trade_decision(self, trade: steam.TradeOffer) -> TradeDecision:  # noqa: C901, PLR0912
+        action = TradeAction.DECLINE
+        reason = TradeReason.INTERNAL_ERROR
 
-    async def _get_trade_decision(self, trade: steam.TradeOffer) -> TradeDecision:
-        action = TradeAction.COUNTER
-        reason = TradeReason.IS_UNDERPAYING
+        their_items_count, our_items_count = len(trade.receiving), len(trade.sending)
+        their_items, our_items = helpers.get_offer_items(trade)
 
-        # offer is stale
+        # we can ignore unpriced items on their side
+        their_value = self.pricing_manager.get_items_value("buy", their_items)
+        our_value = self.pricing_manager.get_items_value("sell", our_items)
+        has_unpriced_items = our_value == -1
 
-        return TradeDecision(action, reason)
+        data = {
+            "their_items": their_items,
+            "their_value": their_value,
+            "our_items": our_items,
+            "our_value": our_value,
+        }
+
+        logger.info("Processing offer #%s from %s...", trade.id, trade.user.name)
+        logger.info("Offer contains %s items", their_items_count + our_items_count)
+
+        if self.is_owner(trade.user.id64):
+            action = TradeAction.ACCEPT
+            reason = TradeReason.IS_OWNER
+
+        elif self.is_blacklisted(trade.user.id64):
+            action = TradeAction.DECLINE
+            reason = TradeReason.IS_BLACKLISTED
+
+        elif await self.listing_manager.is_backpack_tf_banned(trade.user.id64):
+            action = TradeAction.DECLINE
+            reason = TradeReason.IS_BANNED
+
+        elif await helpers.has_trade_hold(trade.user, trade.token):
+            action = TradeAction.IGNORE
+            reason = TradeReason.HAS_TRADE_HOLD
+
+            if self.options.offers.decline_trade_hold:
+                action = TradeAction.DECLINE
+
+        elif trade.is_gift():
+            action = TradeAction.COUNTER
+            reason = TradeReason.IS_GIVING_ITEMS
+
+        elif helpers.is_only_taking_items(their_items_count, our_items_count):
+            action = TradeAction.COUNTER
+            reason = TradeReason.IS_TAKING_ITEMS
+
+        elif self._exceeds_max_stock(their_items):
+            action = TradeAction.IGNORE
+            reason = TradeReason.EXCEED_MAX_STOCK
+
+        elif has_unpriced_items:
+            action = TradeAction.IGNORE
+            reason = TradeReason.HAS_UNPRICED_ITEMS
+
+        elif their_value == 0 and our_value == 0:
+            action = TradeAction.IGNORE
+            reason = TradeReason.INTERNAL_ERROR
+
+        elif their_value == our_value:
+            action = TradeAction.ACCEPT
+            reason = TradeReason.IS_EQUAL
+
+        elif their_value > our_value:
+            action = TradeAction.ACCEPT
+            reason = TradeReason.IS_OVERPAYING
+
+        elif their_value < our_value:
+            action = TradeAction.DECLINE
+            reason = TradeReason.IS_UNDERPAYING
+
+            if self.options.offers.counter_wrong_values:
+                action = TradeAction.COUNTER
+
+        return TradeDecision(action, reason, data)
 
     async def _process_trade_decision(
         self, trade: steam.TradeOffer, decision: TradeDecision
     ) -> None:
-        pass
+        action = decision.action
+        reason = decision.reason
+        data = decision.data
 
-    async def process_offer(self, trade: steam.TradeOffer) -> tuple[str, dict]:
+        their_value, our_value = data["their_value"], data["our_value"]
+        their_items, our_items = data["their_items"], data["our_items"]
+        difference = their_value - our_value
 
-        offer_data = {}
-        partner = trade.user
-        partner_id = str(partner.id64)
-        their_items_amount = len(trade.receiving)
-        our_items_amount = len(trade.sending)
-        items_amount = their_items_amount + our_items_amount
+        logger.info("Offer summary:")
+        logger.info("\tTheir value: %s ref", to_refined(their_value))
+        logger.info("\tOur value: %s ref", to_refined(our_value))
+        logger.info("\tDifference: %s ref", to_refined(difference))
+        logger.info("Going to %s offer, because: %s", action.lower(), reason)
 
-        logger.info(f"Processing offer #{trade.id} from {partner.name}...")
-        logger.info(f"Offer contains {items_amount} item(s)")
-
-        if self.client.is_owner(partner_id):
-            logger.info(f"Offer is from owner ({partner.name})")
-            return await helpers.accept(trade)
-
-        if self.client.is_blacklisted(partner_id):
-            logger.info(f"Offer is from blacklisted user ({partner.name})")
-            return await helpers.decline(trade)
-
-        if await self.listing_manager.is_backpack_tf_banned(partner_id):
-            logger.info("User is banned on Backpack.TF")
-            return await helpers.decline(trade)
-
-        # nothing on our side
-        if trade.is_gift():
-            logger.info("User is trying to give items")
-
-            if self.options.offers.accept_donations:
+        match action:
+            case TradeAction.ACCEPT:
                 await helpers.accept(trade)
-            else:
-                logger.info("Ignoring gift offer")
-            return None
+            case TradeAction.DECLINE:
+                await helpers.decline(trade)
+            case TradeAction.COUNTER:
+                await self.counter_offer(trade, our_items, their_items)
 
-        # decline trade holds
-        if await partner.escrow() is not None and self.options.offers.decline_trade_hold:
-            logger.info("User has a trade hold")
-            return await helpers.decline(trade)
+        self.client.add_offer_data(trade.id, data)
 
-        their_items, our_items = helpers.get_offer_items(trade)
-
-        # only items on our side
-        if helpers.is_only_taking_items(their_items_amount, our_items_amount):
-            logger.info("User is trying to take items")
-            return await self.counter_taking_offer(trade, our_items)
-
-        logger.info("Offer is valid, calculating...")
-
-        if self._exceeds_max_stock(their_items):
-            logger.warning("Trade would surpass our max stock, ignoring offer")
-            return None
-
-        all_skus = self.database.get_skus()
-
-        # we dont care about unpriced items on their side
-        their_value, _ = self._valuate_items(their_items, "buy", all_skus)
-        our_value, has_unpriced = self._valuate_items(our_items, "sell", all_skus)
-
-        # all prices are in scrap
-        offer_data["their_value"] = their_value
-        offer_data["our_value"] = our_value
-
-        difference = to_refined(their_value - our_value)
-        their_value = to_refined(their_value)
-        our_value = to_refined(our_value)
-
-        summary = f"Their value: {their_value} ref, our value: {our_value} ref, difference: {refinedify(difference)} ref"
-
-        logger.info(summary)
-
-        if has_unpriced:
-            logger.warning("Offer has unpriced items on our side, ignoring offer")
-            return None
-
-        if their_value >= our_value:
-            return await self.accept(trade)
-
-        if self.options.offers.counter_wrong_values:
-            logger.info("Counter offering...")
-            return await self.counter_offer(trade, our_items, their_items)
-
-        logger.info("Ignoring offer as automatic decline is disabled")
-        return None
+    async def process_offer(self, trade: steam.TradeOffer) -> None:
+        decision = await self._get_trade_decision(trade)
+        await self._process_trade_decision(trade, decision)
 
     async def send_offer(
         self,
@@ -613,50 +471,33 @@ class TradeManager(BaseManager):
             scrap_value,
         )
 
-    async def process_offer_state(
-        self,
-        trade: steam.TradeOffer,
-        offer_data: dict[str, Any],
-    ) -> None:
-        offer_id = str(trade.id)
+    async def process_offer_state(self, trade: steam.TradeOffer, data: dict[str, Any]) -> None:
         state_name = trade.state.name.lower()
-        was_accepted = trade.state == steam.TradeOfferState.Accepted
-
-        logger.info(f"Offer #{offer_id} with {trade.user.name} was {state_name}")
-
-        if trade.state == steam.TradeOfferState.Active:
-            return
+        logger.info("Offer #%s with %s was %s", trade.id, trade.user.name, state_name)
 
         if trade.user.id64 in self.client.pending_offer_users:
             self.client.pending_offer_users.remove(trade.user.id64)
 
         if self.options.discord.enable:
-            await self.discord_manager.send_offer_state_changed(
-                trade,
-                trade.receiving,
-                trade.sending,
-            )
+            await self.discord_manager.send_offer_state(trade)
 
-        if not was_accepted:
+        if trade.state != steam.TradeOfferState.Accepted:
             return
 
-        their_items, our_items = helpers.get_offer_items(trade)
-
-        offer_data.update(
+        data.update(
             {
-                "offer_id": offer_id,
-                "partner_id": str(trade.user.id64),
+                "offer_id": trade.id,
+                "partner_id": trade.user.id64,
                 "partner_name": trade.user.name,
                 "message": trade.message,
-                "their_items": their_items,
-                "our_items": our_items,
+                "their_items": data["their_items"],
+                "our_items": data["our_items"],
                 "key_prices": self.pricing_manager.get_key_prices(),
-                "state": trade.state.name.lower(),
-                "timestamp": time.time(),
+                "timestamp": datetime.now(TIMEZONE),
             }
         )
 
-        self.database.insert_trade(offer_data)
+        self.database.insert_trade(data)
 
         await self.inventory_manager.fetch_our_inventory()
         self.inventory_manager.set_inventory_changed()
@@ -664,10 +505,7 @@ class TradeManager(BaseManager):
         logger.info("Inventory was updated")
 
     async def _process_stale_offer(self, trade: steam.TradeOffer) -> None:
-        if not trade.is_our_offer():
-            return
-
-        if not helpers.is_offer_active(trade):
+        if not trade.is_our_offer() or not helpers.is_offer_active(trade):
             return
 
         if not helpers.is_offer_stale(trade, self.options.offers.cancel_sent_after_seconds):
@@ -679,7 +517,7 @@ class TradeManager(BaseManager):
 
     async def run(self) -> None:
         while True:
-            logger.debug("Checking for stale offers...")
+            logger.debug("Processing stale offers...")
 
             for trade in self.client.trades:
                 await self._process_stale_offer(trade)

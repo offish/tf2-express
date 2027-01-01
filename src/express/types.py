@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import IntEnum, StrEnum
-from typing import Literal, TypedDict
+from enum import StrEnum
+from typing import Any, Literal, TypedDict
 
 from steampie import Item as BaseItem
 
@@ -74,31 +74,33 @@ class Stock:
     max_stock: int
 
 
-class TradeAction(IntEnum):
-    IGNORE = 1
-    COUNTER = 2
-    ACCEPT = 3
-    DECLINE = 4
-    CANCEL = 5
+class TradeAction(StrEnum):
+    IGNORE = "ignore"
+    COUNTER = "counter"
+    ACCEPT = "accept"
+    DECLINE = "decline"
+    CANCEL = "cancel"
 
 
 class TradeReason(StrEnum):
-    IS_OWNER = "Partner is owner"
-    IS_BLACKLISTED = "Partner is blacklisted"
-    IS_BANNED = "Partner is banned on Backpack.TF"
-    HAS_TRADE_HOLD = "Partner has a trade hold"
-    IS_DONATION = "Partner is donating"
-    IS_GIVING_ITEMS = "Partner is only giving items"
-    IS_TAKING_ITEMS = "Partner is only taking items"
+    IS_OWNER = "User is owner"
+    IS_BLACKLISTED = "User is blacklisted"
+    IS_BANNED = "User is banned on Backpack.TF"
+    HAS_TRADE_HOLD = "User has a trade hold"
+    IS_DONATION = "User is donating"
+    IS_GIVING_ITEMS = "User is only giving items"
+    IS_TAKING_ITEMS = "User is only taking items"
     EXCEED_MAX_STOCK = "Trade would exceed our max stock"
     HAS_UNPRICED_ITEMS = "Trade contains unpriced items on our side"
     IS_EQUAL = "Trade is fair"
     IS_OVERPAYING = "Trade is overpay"
     IS_UNDERPAYING = "Trade is underpay"
     IS_STALE = "Trade is stale"
+    INTERNAL_ERROR = "Something went wrong"
 
 
 @dataclass
 class TradeDecision:
     action: TradeAction
     reason: TradeReason
+    data: dict[str, Any]

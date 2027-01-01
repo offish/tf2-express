@@ -14,7 +14,7 @@ from tf2_utils import (
     to_scrap,
 )
 
-from express.exceptions import ListingDoesNotExist
+from express.exceptions import InvalidListingError
 from express.listing import (
     ListingConstruct,
     get_listing_key,
@@ -363,7 +363,8 @@ class ListingManager(BaseManager):
         logger.debug(f"Removing {intent} listing for {sku}")
 
         if not self.is_listed(sku, intent):
-            raise ListingDoesNotExist
+            msg = f"No existing listing for {sku}"
+            raise InvalidListingError(msg)
 
         key = get_listing_key(intent, sku)
         listing = self._listings[key]
