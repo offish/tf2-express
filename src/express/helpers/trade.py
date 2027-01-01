@@ -1,11 +1,13 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import asyncio
 from collections.abc import Callable
+from datetime import datetime
 
-from steam import HTTPException, TradeOffer
+import steam
 
 from express.logger import get_logger
+from express.utils import TIMEZONE
 
 logger = get_logger()
 
@@ -18,7 +20,7 @@ def is_two_sided_offer(their_items_amount: int, our_items_amount: int) -> bool:
     return their_items_amount > 0 and our_items_amount > 0
 
 
-def is_offer_active(trade: TradeOffer) -> bool:
+def is_offer_active(trade: steam.TradeOffer) -> bool:
     try:
         trade._check_active()  # noqa: SLF001
     except ValueError:
@@ -27,8 +29,16 @@ def is_offer_active(trade: TradeOffer) -> bool:
     return True
 
 
+def is_offer_stale(trade: steam.TradeOffer, seconds_limit: int) -> bool:
+    if trade.updated_at is None:
+        return False
+
+    duration = datetime.now(TIMEZONE) - trade.updated_at
+    return duration.total_seconds() >= seconds_limit
+
+
 async def retry_action(
-    trade: TradeOffer,
+    trade: steam.TradeOffer,
     action_name: str,
     action_func: Callable,
     max_tries: int = 5,
@@ -41,7 +51,7 @@ async def retry_action(
         except ValueError as e:
             logger.debug("Error %s: %s", action_name.lower(), e)
             return None
-        except HTTPException as e:
+        except steam.HTTPException as e:
             logger.debug("Error %s: %s", action_name.lower(), e)
             await asyncio.sleep(2**i)
 
@@ -52,3 +62,15 @@ async def retry_action(
         max_tries,
     )
     return None
+
+
+async def accept(trade: steam.TradeOffer) -> None:
+    await retry_action(trade, "accepting", trade.accept)
+
+
+async def decline(trade: steam.TradeOffer) -> None:
+    await retry_action(trade, "declining", trade.decline)
+
+
+async def cancel(trade: steam.TradeOffer) -> None:
+    await retry_action(trade, "cancelling", trade.cancel)

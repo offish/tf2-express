@@ -11,27 +11,21 @@ logger = get_logger()
 
 class DiscordManager(BaseManager, discord.Client):
     async def setup(self) -> None:
-        if not self.options.discord.enable:
-            return
-
         intents = discord.Intents.default()
         intents.message_content = True
+        owners = self.options.discord.owner_ids or []
 
         self.token = self.options.discord.token
         self.channel = None
-        self.owner_ids = [int(owner) for owner in self.options.discord.owner_ids]
+        self.owner_ids = [int(owner) for owner in owners]
 
-        discord.Client.__init__(
-            self,
-            intents=intents,
-            activity=discord.Game(name="tf2-express"),
-        )
+        discord.Client.__init__(self, intents=intents, activity=discord.Game(name="tf2-express"))
 
     def is_owner(self, user_id: int) -> bool:
         return user_id in self.owner_ids
 
     async def on_ready(self) -> None:
-        logger.info(f"Logged on as {self.user}!")
+        logger.info("Logged on as %s!", self.user)
 
     async def on_message(self, message: discord.Message) -> None:
         if message.author == self.user:
@@ -40,7 +34,7 @@ class DiscordManager(BaseManager, discord.Client):
         if not self.is_owner(message.author.id):
             return
 
-        logger.info(f"Message from {message.author}: {message.content}")
+        logger.info("Message from %s: %s", message.author, message.content)
         await message.channel.send("Invalid command")
 
     async def send_offer_state_changed(

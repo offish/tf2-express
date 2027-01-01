@@ -55,35 +55,6 @@ class APIManager(BaseManager):
             inventory = self.inventory_manager.get_our_inventory()
             return {"inventory": inventory}
 
-        @router.get("/api/v1/arbitrages")
-        async def get_arbitrages() -> dict:
-            arbitrages = self.database.get_arbitrages()
-            return {"arbitrages": arbitrages}
-
-        @router.get("/api/v1/prices")
-        async def get_prices(sku: str) -> dict:
-            if not enable_arbitrage:
-                return {"success": False}
-
-            prices = await self.arbitrage.get_prices(sku)
-            return {"success": True, "prices": prices}
-
-        @router.post("/api/v1/buy_item")
-        async def buy_item(sku: str, site: str | None = None) -> dict:
-            if not enable_arbitrage:
-                return {"success": False}
-
-            result = await self.arbitrage.buy_item(sku, site)
-            return {"success": True, "result": result}
-
-        @router.post("/api/v1/sell_item")
-        async def sell_item(sku: str, site: str | None = None) -> dict:
-            if not enable_arbitrage:
-                return {"success": False}
-
-            result = self.arbitrage.sell_item(sku, site)
-            return {"success": True, "result": result}
-
         self.app.include_router(router)
 
     async def run(self) -> None:

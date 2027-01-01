@@ -1,24 +1,93 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import re
+from collections.abc import Sequence
+from typing import Any
 
+import steam.trade
+from steam import TradeOffer
 from steampie import Item as BaseItem
-from tf2_utils import sku_to_color
+from tf2_sku import is_metal, is_pure
+from tf2_utils import Item, get_metal, sku_to_color
 from tf2_utils.instances import schema
 
-from express.types import SKU, ItemData, PricedItem
+from express.types import SKU, Intent, ItemData, PricedItem
 
 
-def filter_skus(item_list: list[ItemData]) -> list[SKU]:
-    return [item["sku"] for item in item_list]
+def get_skus(items: Sequence[ItemData]) -> list[SKU]:
+    return [item["sku"] for item in items]
 
 
 def get_unique_skus(skus: list[SKU]) -> list[SKU]:
     return list(set(skus))
 
 
-def is_sku_in_inventory(sku: SKU, inventory: list[ItemData]) -> bool:
-    return any(item["sku"] == sku for item in inventory)
+def get_non_pure_skus(items: Sequence[ItemData]) -> list[SKU]:
+    return [i["sku"] for i in items if not is_pure(i["sku"])]
+
+
+def sku_in_array(sku: SKU, items: Sequence[ItemData]) -> bool:
+    return any(item["sku"] == sku for item in items)
+
+
+def get_count(sku: SKU, items: Sequence[ItemData]) -> int:
+    return len(i for i in items if i["sku"] == sku)
+
+
+def get_keys_in_inventory(inventory: Sequence[ItemData]) -> int:
+    return get_count("5021;6", inventory)
+
+
+def get_refined_in_inventory(inventory: Sequence[ItemData]) -> int:
+    return get_count("5002;6", inventory)
+
+
+def get_reclaimed_in_inventory(inventory: Sequence[ItemData]) -> int:
+    return get_count("5001;6", inventory)
+
+
+def get_scrap_in_inventory(inventory: Sequence[ItemData]) -> int:
+    return get_count("5000;6", inventory)
+
+
+def get_metal_value(items: Sequence[ItemData]) -> int:
+    metal = 0
+
+    for item in items:
+        sku = item["sku"]
+
+        if is_metal(sku):
+            metal += get_metal(sku)
+
+    return metal
+
+
+def get_item_counts(items: Sequence[ItemData], count_craft_hats: bool = False) -> dict[str, int]:
+    count = {"-100;6": 0}
+
+    for item in items:
+        sku = item["sku"]
+
+        if count_craft_hats and Item(item).is_craft_hat():
+            count["-100;6"] += 1
+
+        if sku not in count:
+            count[sku] = 1
+        else:
+            count[sku] += 1
+
+    return count
+
+
+def has_enough_stock(intent: Intent, in_stock: int) -> bool:
+    return in_stock > 0 if intent == "sell" else True
+
+
+def exceeds_max_stock(intent: Intent, in_stock: int, max_stock: int) -> bool:
+    if intent == "sell":
+        return False
+
+    return max_stock != -1 and in_stock >= max_stock
 
 
 def has_buy_and_sell_price(data: PricedItem) -> bool:
@@ -32,7 +101,7 @@ def has_buy_and_sell_price(data: PricedItem) -> bool:
         return False
 
     for price in [buy, sell]:
-        if not any(key in price for key in ["keys", "metal"]):
+        if not any(key in price for key in ("keys", "metal")):
             return False
 
         keys = price.get("keys") or 0
@@ -77,3 +146,42 @@ def sku_to_item_data(sku: SKU) -> dict[str, str]:
     image = schema.sku_to_image_url(sku)
 
     return {"sku": sku, "name": name, "image": image, "color": color}
+
+
+def item_object_to_item_data(item: steam.trade.Item) -> dict[str, Any]:
+    return item.to_dict() | {
+        "appid": int(item._app_id),  # noqa: SLF001
+        "classid": item.class_id,
+        "instanceid": item.instance_id,
+        "tradable": item._is_tradable,  # noqa: SLF001
+        "actions": [{"link": i.link, "name": i.name} for i in item.actions],
+        "name": item.name,
+        "market_hash_name": item.market_hash_name,
+        "type": item.type,
+        "marketable": item._is_marketable,  # noqa: SLF001
+        "descriptions": [
+            {
+                "type": i.type,
+                "value": i.value,
+                "color": i.color,
+                "label": i.label,
+            }
+            for i in item.descriptions
+        ],
+        "tags": [
+            {
+                "category": i.category,
+                "internal_name": i.internal_name,
+                "localized_category_name": i.localized_category_name,
+                "localized_tag_name": i.localized_tag_name,
+                "color": i.color,
+            }
+            for i in item.tags
+        ],
+    }
+
+
+def get_offer_items(trade: TradeOffer) -> tuple[list[BaseItem], list[BaseItem]]:
+    their_items = [item_object_to_item_data(i) for i in trade.receiving]
+    our_items = [item_object_to_item_data(i) for i in trade.sending]
+    return their_items, our_items

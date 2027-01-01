@@ -1,4 +1,4 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import asyncio
 import atexit
@@ -11,15 +11,15 @@ from tf2_utils import to_scrap
 from express import helpers
 from express.databases import get_database_provider
 from express.logger import get_logger
-from express.managers.api_manager import APIManager
-from express.managers.arbitrage_manager import ArbitrageManager
-from express.managers.chat_manager import ChatManager
-from express.managers.copy_trade_manager import CopyTradeManager
-from express.managers.discord_manager import DiscordManager
-from express.managers.inventory_manager import InventoryManager
-from express.managers.listing_manager import ListingManager
-from express.managers.pricing_manager import PricingManager
-from express.managers.trade_manager import TradeManager
+from express.managers import (
+    APIManager,
+    ChatManager,
+    DiscordManager,
+    InventoryManager,
+    ListingManager,
+    PricingManager,
+    TradeManager,
+)
 from express.options import Options
 from express.utils import TIMEZONE
 
@@ -34,21 +34,25 @@ class Express(steam.Client):
         self.started_at = datetime.now(TIMEZONE)
 
         self.options = options
-        self.are_prices_updated = False
         self.pending_offer_users = set()
         self.processed_offers = {}
-        self.is_bot_ready = False
+
+        # events
+        self.event_bot_ready = asyncio.Event()
+        self.event_prices_set = asyncio.Event()
+
+        # tasks
+        self.task_price_listen = None
+        self.task_managers: dict[str, asyncio.Task] = {}
 
         # managers
-        self.copy_trade_manager = None
+        self.api_manager = None
+        self.chat_manager = None
+        self.discord_manager = None
         self.inventory_manager = None
-        self.arbitrage_manager = None
         self.listing_manager = None
         self.pricing_manager = None
-        self.discord_manager = None
         self.trade_manager = None
-        self.chat_manager = None
-        self.api_manager = None
 
         client_options = options.general.client_options or {}
 
@@ -101,16 +105,16 @@ class Express(steam.Client):
         self.database.update_stock(stock)
 
         # bot is now ready (other events can fire)
-        self.is_bot_ready = True
+        self.event_bot_ready.set()
 
         # we dont want to listen for price updates when copy trading
         if not self.options.copy_trade.enable:
-            asyncio.create_task(self.pricing_manager.provider.listen())
+            self.task_price_listen = asyncio.create_task(self.pricing_manager.provider.listen())
 
         # start managers
         for manager in self.managers:
             if self.should_start_task(manager.name):
-                asyncio.create_task(manager.run())
+                self.task_managers[manager.name] = asyncio.create_task(manager.run())
 
     def should_start_task(self, name: str) -> bool:
         if name == "trademanager" and not self.options.offers.cancel_sent:
@@ -127,23 +131,9 @@ class Express(steam.Client):
             self.discord_manager = DiscordManager(self)
             self.managers.append(self.discord_manager)
 
-        if self.options.arbitrage.enable:
-            self.arbitrage_manager = ArbitrageManager(self)
-            self.managers.append(self.arbitrage_manager)
-
-        if self.options.copy_trade.enable:
-            self.copy_trade_manager = CopyTradeManager(self)
-            self.managers.append(self.copy_trade_manager)
-
     async def bot_is_ready(self) -> None:
-        while not self.is_bot_ready:
-            await asyncio.sleep(1)
-
-    async def bot_is_ready_and_prices_updated(self) -> None:
-        await self.bot_is_ready()
-
-        while not self.are_prices_updated:
-            await asyncio.sleep(1)
+        await self.event_bot_ready.wait()
+        await self.event_prices_set.wait()
 
     async def on_ready(self) -> None:
         logger.info("Logged into Steam as %s", self.username)
@@ -164,7 +154,7 @@ class Express(steam.Client):
         if "tradeoffer" in message.content:
             return
 
-        await self.bot_is_ready_and_prices_updated()
+        await self.bot_is_ready()
         msg = message.content.lower()
         logger.info("%s sent: %s", message.author.name, msg)
 
@@ -185,16 +175,16 @@ class Express(steam.Client):
         if trade.is_our_offer():
             return
 
-        await self.bot_is_ready_and_prices_updated()
+        await self.bot_is_ready()
         offer_data = await self.trade_manager.process_offer(trade)
 
-        if not offer_data:
+        if offer_data is None:
             return
 
         self.add_offer_data(trade.id, offer_data)
 
     async def on_trade_update(self, _: Any, trade: steam.TradeOffer) -> None:
-        await self.bot_is_ready()
+        await self.event_bot_ready.wait()
 
         offer_id = str(trade.id)
         offer_data = self.processed_offers.get(offer_id, {})
@@ -211,6 +201,12 @@ class Express(steam.Client):
 
     def add_offer_data(self, offer_id: int | str, offer_data: dict) -> None:
         self.processed_offers[str(offer_id)] = offer_data
+
+    def is_owner(self, steam_id: str | int) -> bool:
+        return str(steam_id) in self.owners
+
+    def is_blacklisted(self, steam_id: str | int) -> bool:
+        return str(steam_id) in self.blacklist
 
     async def join_groups(self) -> None:
         groups = self.options.general.groups or []

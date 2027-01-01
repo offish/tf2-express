@@ -1,4 +1,4 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 from express.options import Options
 
@@ -15,11 +15,3 @@ def get_owners(options: Options) -> list[str]:
         return []
 
     return [str(steam_id) for steam_id in options.general.blacklist]
-
-
-def is_owner(steam_id: str | int, owners: list[str]) -> bool:
-    return str(steam_id) in owners
-
-
-def is_blacklisted(steam_id: str | int, blacklist: list[str]) -> bool:
-    return str(steam_id) in blacklist

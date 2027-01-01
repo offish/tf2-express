@@ -66,7 +66,7 @@ class Panel:
             if item_data is None:
                 continue
 
-            self.database.add_item(**item_data)
+            self.database.add_item(item_data)
 
     def render(self, page: str, **kwargs: Any) -> str:
         return render_template(

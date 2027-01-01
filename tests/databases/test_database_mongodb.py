@@ -1,4 +1,5 @@
 # Copyright (c) 2026 offish
+# ruff: noqa: SLF001
 
 import pytest
 from express.databases.database_providers import get_database_provider

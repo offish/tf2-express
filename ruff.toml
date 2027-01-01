@@ -74,6 +74,7 @@ ignore = [
     "PLR2004",  # allow magic values in comparisons
     "TRY003",   # allow raise exception with message
     "ANN401",   # allow Any type
+    "TD003",    # allow missing TODO link
 ]
 
 [lint.flake8-tidy-imports]

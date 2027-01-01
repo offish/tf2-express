@@ -1,8 +1,9 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import logging
 import sys
 
+from express.config import get_config
 from express.express import Express
 from express.logger import get_logger
 from express.options import check_options, get_options
@@ -11,7 +12,6 @@ from express.utils import (
     ExpressFormatter,
     check_new_version,
     create_and_get_log_file,
-    get_config,
 )
 
 logger = get_logger()

@@ -1,4 +1,5 @@
 # Copyright (c) 2026 offish
+# ruff: noqa: SLF001
 
 from typing import Any
 

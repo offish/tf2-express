@@ -1,57 +1,32 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import asyncio
-from typing import Any
 
 from aiohttp import ClientSession
-from tf2_utils.utils import to_scrap
 
-from express.exceptions import NoKeyPrice, WrongPriceFormat
+from express import helpers
+from express.exceptions import NoKeyPriceError, PriceFormatError
 from express.logger import get_logger
 from express.managers.base_manager import BaseManager
-from express.pricers.price_providers import get_price_provider
-from express.utils import filter_skus, has_invalid_price_format
+from express.pricers import get_price_provider
+from express.types import SKU, DatabaseItemData, Intent
 
 logger = get_logger()
 
 
 class PricingManager(BaseManager):
     async def setup(self) -> None:
-        self.autopriced_skus: list[str] = []
-        self.autopriced_items: list[dict] = []
-        self.session = ClientSession()
+        self._autopriced_skus: list[str] = []
+        self._autopriced_items: list[dict] = []
+        self._session = ClientSession()
 
         self.provider = get_price_provider(
             self.options.general.price_provider,
-            self.session,
-            self.on_price_update,
+            self._session,
+            self._on_price_update,
         )
 
-    @staticmethod
-    def filter_items(item_list: list[dict]) -> dict:
-        # must be autopriced items
-        return {item["sku"]: item for item in item_list if item.get("autoprice", False)}
-
-    async def on_price_update(self, data: dict) -> None:
-        sku = data.get("sku")
-
-        if not sku:
-            msg = f"Price update has no SKU: {data}"
-            raise WrongPriceFormat(msg)
-
-        if sku not in self.autopriced_skus:
-            return
-
-        await self.update_price(sku, data, notify_listing_manager=True)
-
-    def set_prices_updated(self) -> None:
-        assert self.client.are_prices_updated is False
-        self.client.are_prices_updated = True
-
-    def get_item(self, sku: str) -> dict[str, Any]:
-        return self.database.get_item(sku)
-
-    def get_key_prices(self) -> dict:
+    def get_key_prices(self) -> DatabaseItemData:
         return self.database.get_item("5021;6")
 
     def get_key_scrap_price(self, intent: str) -> int:
@@ -59,52 +34,60 @@ class PricingManager(BaseManager):
 
         if "metal" not in price:
             msg = "Keys need to have a price in the database!"
-            raise NoKeyPrice(msg)
+            raise NoKeyPriceError(msg)
 
-        return to_scrap(price["metal"])
+        return price["metal"]
 
-    def get_scrap_price(self, sku: str, intent: str) -> int:
+    def get_price(self, sku: SKU, intent: Intent) -> int:
         key_price = self.get_key_scrap_price(intent)
         keys, metal = self.database.get_price(sku, intent)
-        return keys * key_price + to_scrap(metal)
+        return keys * key_price + metal
 
-    async def update_price(
-        self,
-        sku: str,
-        data: dict,
-        notify_listing_manager: bool,
-    ) -> None:
+    async def update_price(self, sku: SKU, data: dict, update_listing: bool) -> None:
         price = {"sku": sku} | data
 
-        if has_invalid_price_format(price):
+        if helpers.has_invalid_price_format(price):
             msg = f"Price update has invalid format: {price}"
-            raise WrongPriceFormat(msg)
+            raise PriceFormatError(msg)
 
         buy = price["buy"]
         sell = price["sell"]
 
         self.database.update_price(sku, buy, sell)
 
-        if self.options.backpack_tf.enable and notify_listing_manager:
+        if self.options.backpack_tf.enable and update_listing:
             await self.listing_manager.set_price_changed(sku)
 
-    async def update_prices(
-        self,
-        prices: dict[str, dict],
-        notify_listing_manager: bool = True,
-    ) -> None:
+    @staticmethod
+    def _filter_items(item_list: list[dict]) -> dict:
+        # must be autopriced items
+        return {item["sku"]: item for item in item_list if item.get("autoprice", False)}
+
+    async def _on_price_update(self, data: dict) -> None:
+        sku = data.get("sku")
+
+        if not sku:
+            msg = f"Price update has no SKU: {data}"
+            raise PriceFormatError(msg)
+
+        if sku not in self._autopriced_items:
+            return
+
+        await self.update_price(sku, data, update_listing=True)
+
+    async def _update_prices(self, prices: dict[SKU, dict], update_listing: bool = True) -> None:
         for sku, price in prices.items():
-            await self.update_price(sku, price, notify_listing_manager)
+            await self.update_price(sku, price, update_listing)
 
-        logger.info(f"Updated prices for {len(prices)} items")
+        logger.info("Updated prices for %s items", len(prices))
 
-    async def get_and_update_price(self, sku: str) -> None:
+    async def _get_and_update_price(self, sku: SKU) -> None:
         price = await self.provider.get_price(sku)
-        await self.update_price(sku, price, notify_listing_manager=True)
+        await self.update_price(sku, price, update_listing=True)
 
-    async def get_and_update_prices(self, skus: list[str]) -> None:
+    async def _get_and_update_prices(self, skus: list[SKU]) -> None:
         if len(skus) == 1:
-            return await self.get_and_update_price(skus[0])
+            return await self._get_and_update_price(skus[0])
 
         prices = await self.provider.get_multiple_prices(skus)
 
@@ -112,14 +95,14 @@ class PricingManager(BaseManager):
             logger.warning(f"No price data received for {skus} ({prices})")
             return None
 
-        await self.update_prices(prices)
+        await self._update_prices(prices)
         return None
 
-    async def update_pricelist(self) -> None:
+    async def _update_pricelist(self) -> None:
         logger.info("Updating autopriced items...")
 
         autopriced_items = self.database.get_autopriced()
-        skus = filter_skus(autopriced_items)
+        skus = helpers.get_skus(autopriced_items)
 
         if not skus:
             logger.info("No autopriced items to update")
@@ -128,17 +111,17 @@ class PricingManager(BaseManager):
         prices = await self.provider.get_multiple_prices(skus)
         logger.debug(f"Got prices for {len(prices)} out of {len(skus)} items")
         # dont notify listing manager, we will create listings after this
-        await self.update_prices(prices, notify_listing_manager=False)
+        await self._update_prices(prices, update_listing=False)
 
-        self.autopriced_items = autopriced_items
+        self._autopriced_items = autopriced_items
         self.autopriced_skus = skus
 
-    def get_skus_changed(self) -> list[str]:
+    def _get_skus_changed(self) -> list[SKU]:
         current_autopriced = self.database.get_autopriced()
         changed_skus = set()
 
-        old_pricelist = self.filter_items(self.autopriced_items)
-        new_pricelist = self.filter_items(current_autopriced)
+        old_pricelist = self._filter_items(self.autopriced_items)
+        new_pricelist = self._filter_items(current_autopriced)
 
         for sku in new_pricelist:
             # item was added
@@ -159,8 +142,8 @@ class PricingManager(BaseManager):
         if self.options.backpack_tf.enable:
             await self.listing_manager.wait_until_ready()
 
-        await self.update_pricelist()
-        self.set_prices_updated()
+        await self._update_pricelist()
+        self.client.event_prices_set.set()
 
         if self.options.backpack_tf.enable:
             await self.listing_manager.create_listings()
@@ -169,19 +152,19 @@ class PricingManager(BaseManager):
         while True:
             await asyncio.sleep(5)
 
-            skus = self.get_skus_changed()
+            skus = self._get_skus_changed()
 
             # no changes to pricelist
             if not skus:
                 continue
 
             logger.info("Pricelist has changed, updating prices and listings...")
-            await self.get_and_update_prices(skus)
+            await self._get_and_update_prices(skus)
 
             autopriced_items = self.database.get_autopriced()
-            self.autopriced_items = autopriced_items
-            self.autopriced_skus = filter_skus(autopriced_items)
+            self._autopriced_items = autopriced_items
+            self._autopriced_skus = helpers.get_skus(autopriced_items)
 
     async def close(self) -> None:
         await self.provider.close()
-        await self.session.close()
+        await self._session.close()

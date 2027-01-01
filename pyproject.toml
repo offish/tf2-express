@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "tf2-express"
 description = "Automated TF2 Trading Bot with GUI and Dynamic Pricing"
@@ -6,10 +10,7 @@ requires-python = ">=3.12"
 license = "MIT"
 dynamic = ["version"]
 authors = [
-    {
-        name = "offish",
-        email = "overutilization@gmail.com",
-    },
+    { name = "offish", email = "overutilization@gmail.com" },
 ]
 keywords = ["tf2", "tf2-trade-bot", "steam"]
 dependencies = [
@@ -18,7 +19,7 @@ dependencies = [
     "tf2-utils>=2.4.1",
     "bptf>=0.3.0",
     "steampie>=1.0.1",
-    "steamio>=1.1.3",
+    "steamio>=1.2.0",
     "python-socketio",
     "websockets",
     "pymongo",
@@ -40,6 +41,15 @@ dev = [
 Homepage = "https://github.com/offish/tf2-express"
 Repository = "https://github.com/offish/tf2-express"
 Issues = "https://github.com/offish/tf2-express/issues"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "express.__version__"}
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -1,4 +1,5 @@
 # Copyright (c) 2026 offish
+# ruff: noqa: SLF001
 
 from express.managers.listing_manager import ListingManager
 from tests.mock.express import Express

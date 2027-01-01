@@ -101,12 +101,12 @@ tf2-express/
 ```json
 {
     "password": "password",
-    "passkey": "1234"
+    "passphrase": "1234"
 }
 ```
 
 > [!IMPORTANT]
-> If your `.maFile` is **encrypted** you need to also have the `manifest.json` in the same folder as the config is. The `passkey` is the password used for decryption of the maFile. If you don't want to use your maFile for whatever reason, you need to provide your config as shown below.
+> If your `.maFile` is **encrypted** you need to also have the `manifest.json` in the same folder as the config is. The `passphrase` is the password used for decryption of the maFile. If you don't want to use your maFile for whatever reason, you need to provide your config as shown below.
 
 ```json
 {
@@ -283,7 +283,7 @@ The bot supports adding items via the GUI by using either item names or SKUs. Ex
 > Adding by name is sometimes bugged. For items like `Strange Wrench` it would get the SKU `7;6`, this is wrong and applies to other default weapons aswell. The correct SKU would be `197;11`. This issue stems from how defindexes are handled in `tf2-data` and `tf2-utils`. If an added item has the wrong SKU - delete the item and add it again using the SKU, not the item name. To check if a SKU is correct you can go to the GUI, click on the item and open it on [Marketplace.TF](https://marketplace.tf). If the item has 0 previous sales, it is most likely wrong.
 
 ### Arbitrage
-"Arbitraging is the process of taking advantage of a price difference between two or more markets". Prior to v3.0.0, this bot supported item arbitrage via [tf2-arbitrage](https://github.com/offish/tf2-arbitrage). This support has since been removed. The bot still supports arbitrage, but the code remain private for the time being, as I gain nothing from open-sourcing it.
+"Arbitraging is the process of taking advantage of a price difference between two or more markets". Prior to v3.0.0, this bot supported item arbitrage via [tf2-arbitrage](https://github.com/offish/tf2-arbitrage). This support has since been removed. The bot still supports arbitrage, but the code remain private for the time being, as I gain nothing from publishing it.
 
 ### 3rd Party Inventory Providers
 Steam can rate-limit inventory fetch requests if they are called too often. This can be avoided using a third party provider like SteamApis, Steam.Supply, Express-Load or your own. This is especially useful if you are running multiple bots.

@@ -1,15 +1,16 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 from flask import Flask, redirect, request
 
 from express.gui import Panel
+from express.types import SKU
 
 app = Flask(__name__)
 panel = Panel()
 
 
 @app.route("/")
-def dasboard() -> str:
+def dashboard() -> str:
     return panel.get_dashboard()
 
 
@@ -19,7 +20,7 @@ def items() -> str:
 
 
 @app.route("/item/<sku>")
-def item_info(sku: str) -> str:
+def item_info(sku: SKU) -> str:
     return panel.get_item_info(sku)
 
 
@@ -30,7 +31,7 @@ def add() -> str:
 
 
 @app.route("/autoprice/<sku>")
-def autoprice(sku: str) -> str:
+def autoprice(sku: SKU) -> str:
     panel.autoprice_item(sku)
     return redirect("/items")
 
@@ -42,7 +43,7 @@ def edit() -> str:
 
 
 @app.route("/delete/<sku>")
-def delete(sku: str) -> str:
+def delete(sku: SKU) -> str:
     panel.database.delete_item(sku)
     return redirect("/items")
 
@@ -58,7 +59,7 @@ def get_inventory() -> str:
 
 
 @app.route("/prices/<sku>")
-def get_prices(sku: str) -> str:
+def get_prices(sku: SKU) -> str:
     return panel.get_prices(sku)
 
 

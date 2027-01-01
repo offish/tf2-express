@@ -1,4 +1,4 @@
-# Copyright (c) 2026 offish
+# Copyright (c) 2026-2027 offish
 
 import json
 from pathlib import Path
@@ -44,6 +44,14 @@ def get_mafile() -> Path | None:
     return None
 
 
+def raise_invalid_config(config: dict) -> None:
+    msgs = [key for key in ("username", "identity_secret", "shared_secret") if not config[key]]
+
+    if len(msgs) > 0:
+        msg = "and".join(msgs) + "is not set in config!"
+        raise ConfigError(msg)
+
+
 def get_config() -> ExpressConfig:
     config = get_and_read_json_file("config.json", must_exist=True)
 
@@ -54,21 +62,19 @@ def get_config() -> ExpressConfig:
     username = config.get("username")
     identity_secret = config.get("identity_secret")
     shared_secret = config.get("shared_secret")
-    passkey = config.get("passkey")
+    passphrase = config.get("passphrase")
     mafile = get_mafile()
 
     if mafile is None:
         logger.info("Using config for authentication")
     else:
         logger.info("Using maFile for authentication")
-        data = get_mafile_data(mafile, passkey)
-        username = data["username"]
-        identity_secret = data["identity_secret"]
-        shared_secret = data["shared_secret"]
+        config = get_mafile_data(mafile, passphrase)
+        username = config["username"]
+        identity_secret = config["identity_secret"]
+        shared_secret = config["shared_secret"]
 
-    assert username, "username is missing"
-    assert identity_secret, "identity_secret is missing"
-    assert shared_secret, "shared_secret is missing"
+    raise_invalid_config(config)
 
     return {
         "username": username,
